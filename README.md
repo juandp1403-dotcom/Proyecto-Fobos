@@ -33,6 +33,7 @@
 
 1. Descarga `ProyectoFobos-windows.zip` de la página de [Releases](https://github.com/juandp1403-dotcom/Proyecto-Fobos/releases) y descomprímelo. (El `.exe` pesa más de 100 MB, el límite de GitHub para un archivo del repositorio, por eso va en Releases y no en el código.)
 2. Doble clic en **`ProyectoFobos.exe`** → *Nueva partida* → *Hangar de Fobos* → dificultad. El `.exe` funciona solo: no necesita ningún otro archivo.
+   Si Windows muestra *"Windows protegió su PC"* es porque el `.exe` no está firmado digitalmente: pulsa **Más información → Ejecutar de todas formas**.
 3. Para jugar el **E1M1 de DOOM**: pon `doom1.wad` (el shareware es de libre distribución) o `doom.wad` **junto al `.exe`** (o en una carpeta `wads/` a su lado, o elígelo con *Buscar WAD…*). Aparecerá *E1M1: Hangar* en *Nueva partida*.
 
 | Acción | Teclado y ratón | Mando |
