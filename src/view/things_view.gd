@@ -10,6 +10,10 @@ const FRAMES := {
 	"TROO": [4, 7, 8, 13], "SARG": [4, 7, 8, 14], "BOSS": [4, 7, 8, 15], "BOS2": [4, 7, 8, 15], "SKUL": [2, 4, 5, 11],
 	"HEAD": [1, 4, 6, 12], "PAIN": [3, 6, 8, 14], "CYBR": [4, 6, 7, 16], "SPID": [6, 8, 9, 19]}
 const SKIP := ["TNT1", "PUFF", "BLUD", "TFOG", "IFOG"]
+## Distancias (en unidades de DOOM) del nivel de detalle: más allá, los objetos no se dibujan y los
+## monstruos se animan a medio ritmo (a esa distancia no se nota y ahorra tiempo de CPU).
+const ITEM_DRAW_DIST := 1600.0
+const HALF_RATE_DIST := 1200.0
 
 var game: DoomGame
 var bank: TextureBank
@@ -31,6 +35,7 @@ func _make_view(mo: Mobj) -> Node3D:
 		if aabb.size.y > 0.001: model.scale = Vector3.ONE * (mo.info.height * S / aabb.size.y)
 	else:
 		model = Models.build(spr)
+		if model != null: Models.merge_parts(model, spr)
 	if model != null:
 		root.add_child(model)
 		var kind: String = model.get_meta("kind", "")
@@ -40,6 +45,8 @@ func _make_view(mo: Mobj) -> Node3D:
 			root.add_child(_blob_shadow(model.get_meta("shadow")))
 		root.set_meta("model", model)
 		root.set_meta("mats", _own_materials(model))
+		if kind == "item":      # los objetos pequeños no se dibujan a una distancia en la que ya no se distinguen
+			for gi in _meshes(root): gi.visibility_range_end = ITEM_DRAW_DIST * S
 	elif bank.wad != null or bank.mod_files.size() > 0:
 		var sp := Sprite3D.new()
 		sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
@@ -88,6 +95,12 @@ func _own_materials(model: Node) -> Array:
 			var orig: ShaderMaterial = m.material_override
 			if not dup.has(orig): dup[orig] = orig.duplicate()
 			m.material_override = dup[orig]
+		elif m is MeshInstance3D and m.mesh != null:
+			for i in m.mesh.get_surface_count():
+				var so: Material = m.get_surface_override_material(i)
+				if so is ShaderMaterial:
+					if not dup.has(so): dup[so] = so.duplicate()
+					m.set_surface_override_material(i, dup[so])
 	return dup.values()
 
 func _meshes(n: Node) -> Array:
@@ -114,39 +127,100 @@ static func doom_light(lightlevel: int, dist_units: float, extralight := 0) -> f
 	var level := clampf(startmap - minf(1280.0 / maxf(dist_units, 1.0), 23.5), 0.0, 31.0)
 	return 1.0 - level / 32.0
 
+## Datos que no cambian por vista (nodos, materiales, metas), para no buscarlos cada fotograma.
+var vcache := {}
+
+func _cache_for(v: Node3D, mo: Mobj) -> Dictionary:
+	if vcache.has(v): return vcache[v]
+	var c := {"model": null, "kind": "", "mats": [], "last": Vector4(-1, -1, -1, -1), "j": {}, "flash": null,
+		"light": null, "spin": false, "float": false, "pose": {}, "claws": false, "legs": [],
+		"lx": INF, "ly": INF, "lz": INF, "la": INF, "lod": false, "feet": false, "rad": 1.0}
+	if v.has_meta("model"):
+		var m: Node3D = v.get_meta("model")
+		c.model = m
+		c.kind = m.get_meta("kind", "")
+		c.mats = v.get_meta("mats")
+		c.light = m.get_meta("light") if m.has_meta("light") else null
+		c.spin = m.get_meta("spin", false); c.float = m.get_meta("float", false)
+		c.pose = m.get_meta("pose", {}); c.claws = m.get_meta("claws", false)
+		c.lod = c.kind == "item"
+		c.feet = c.kind == "humanoid" or c.kind == "beast"
+		c.rad = maxf(mo.info.radius, mo.info.height) * S + 0.5
+		if c.kind == "humanoid":
+			c.j = humanoid_joints(m)
+			c.flash = m.find_child("flash", true, false)
+		elif c.kind == "beast" or c.kind == "floater":
+			for path in ["body", "body/head", "body/head/jaw"]: c.j[path] = m.get_node_or_null(path)
+			if c.j.body:
+				for leg in c.j.body.get_children():
+					if str(leg.name).begins_with("leg_"): c.legs.append(leg)
+	vcache[v] = c
+	return c
+
+## Planos del cono de visión de la cámara (normales hacia fuera), una vez por fotograma.
+var _frustum: Array[Plane] = []
+func _in_view(p: Vector3, r: float) -> bool:
+	for pl in _frustum:
+		if pl.distance_to(p) > r: return false
+	return true
+
+var _frame := 0
+
 func update_views(alpha: float, t: float, dt: float) -> void:
+	_frame += 1
 	var seen := {}
 	var cam_pos := cam.global_position if cam else Vector3.ZERO
-	for mo in game.mobjs:
-		if mo.removed or mo == game.player.mo: continue
+	_frustum = cam.get_frustum() if cam else ([] as Array[Plane])
+	var extralight: int = game.player.extralight
+	var pmo: Mobj = game.player.mo
+	for mo: Mobj in game.mobjs:
+		if mo.removed or mo == pmo or mo.state == 0: continue
 		var spr: String = Defs.SPRITES[mo.sprite]
-		if spr in SKIP or mo.state == 0: continue
-		if mo.view == null or not is_instance_valid(mo.view) or mo.view.get_meta("spr_name") != spr and not _same_family(mo.view.get_meta("spr_name"), spr):
-			if mo.view != null and is_instance_valid(mo.view): mo.view.queue_free()
-			mo.view = _make_view(mo)
+		if spr in SKIP: continue
 		var v: Node3D = mo.view
+		if v == null or not is_instance_valid(v) or (v.get_meta("spr_name") != spr and not _same_family(v.get_meta("spr_name"), spr)):
+			if v != null and is_instance_valid(v):
+				vcache.erase(v); v.queue_free()
+			mo.view = _make_view(mo)
+			v = mo.view
 		seen[v] = true
-		var x := lerpf(mo.px, mo.x, alpha); var y := lerpf(mo.py, mo.y, alpha); var z := lerpf(mo.pz, mo.z, alpha)
-		v.position = Vector3(x * S, z * S, -y * S)
-		v.rotation.y = mo.angle - PI / 2
-		var dist := cam_pos.distance_to(v.position) / S
-		var light: float = 1.0 if mo.fullbright else doom_light(mo.sector.lightlevel, dist, game.player.extralight) * 1.12
-		if v.has_meta("model"):
-			_animate(v.get_meta("model"), mo, spr, t, dt)
-			var flash := 0.0
-			if mo.info.painstate and mo.state == mo.info.painstate: flash = 0.35
-			var fade := 1.0
-			var k2: String = v.get_meta("model").get_meta("kind", "")
-			var params := Vector4(light, flash, fade, v.position.y if k2 in ["humanoid", "beast"] else -100.0)
-			for mat in v.get_meta("mats"): mat.set_shader_parameter("obj_params", params)
-			var model: Node3D = v.get_meta("model")
-			if model.has_meta("light") and fx:
-				fx.request_light(v.position + Vector3(0, 0.4 if model.get_meta("kind") != "missile" else 0.0, 0), model.get_meta("light"), 2.5 if model.get_meta("kind") == "missile" else 0.8, 6.0 if model.get_meta("kind") == "missile" else 3.0)
+		var c := _cache_for(v, mo)
+		# colocar solo si se mueve: mover un nodo propaga la transformada a todas sus piezas
+		var moving: bool = mo.x != mo.px or mo.y != mo.py or mo.z != mo.pz
+		if moving or mo.x != c.lx or mo.y != c.ly or mo.z != c.lz:
+			v.position = Vector3(lerpf(mo.px, mo.x, alpha) * S, lerpf(mo.pz, mo.z, alpha) * S, -lerpf(mo.py, mo.y, alpha) * S)
+			# mientras se mueve se recoloca cada fotograma (interpolación); quieto, una vez más y ya
+			c.lx = INF if moving else mo.x; c.ly = mo.y; c.lz = mo.z
+		if mo.angle != c.la:
+			v.rotation.y = mo.angle - PI / 2; c.la = mo.angle
+		var model: Node3D = c.model
+		if model != null:
+			if c.light != null and fx:
+				var missile: bool = c.kind == "missile"
+				fx.request_light(v.position + Vector3(0, 0.0 if missile else 0.4, 0), c.light, 2.5 if missile else 0.8, 6.0 if missile else 3.0)
+			var dist := cam_pos.distance_to(v.position) / S
+			# fuera de cámara (o un objeto ya demasiado lejos para dibujarse): no se anima ni se ilumina
+			if c.kind != "missile":
+				if c.lod and dist > ITEM_DRAW_DIST: continue
+				if not _frustum.is_empty() and not _in_view(v.position + Vector3(0, mo.info.height * S * 0.5, 0), c.rad): continue
+				if dist > HALF_RATE_DIST and (_frame + mo.id) % 2 == 1: continue
+			var light: float = 1.0 if mo.fullbright else doom_light(mo.sector.lightlevel, dist, extralight) * 1.12
+			_animate(c, mo, spr, t, dt)
+			var flash := 0.35 if (mo.info.painstate and mo.state == mo.info.painstate) else 0.0
+			var h: float = v.position.y if c.feet else -100.0
+			var last: Vector4 = c.last
+			if absf(light - last.x) > 0.015 or flash != last.y or h != last.w:
+				var params := Vector4(light, flash, 1.0, h)
+				c.last = params
+				for mat: ShaderMaterial in c.mats: mat.set_shader_parameter("obj_params", params)
 			if mo.flags & Mobj.SHADOW: model.visible = (int(t * 30.0) % 3) != 0
 		elif v.has_meta("sprite"):
-			_update_sprite(v, mo, spr, light)
-	for c in get_children():
-		if not seen.has(c): c.queue_free()
+			var dist2 := cam_pos.distance_to(v.position) / S
+			_update_sprite(v, mo, spr, 1.0 if mo.fullbright else doom_light(mo.sector.lightlevel, dist2, extralight) * 1.12)
+	if get_child_count() != seen.size():
+		for ch in get_children():
+			if not seen.has(ch):
+				vcache.erase(ch); ch.queue_free()
 
 static func _same_family(a: String, b: String) -> bool:
 	return (a == "BAR1" and b == "BEXP") or (a == "BEXP" and b == "BAR1")
@@ -173,8 +247,9 @@ func _update_sprite(v: Node3D, mo: Mobj, spr: String, light: float) -> void:
 	sp.rotation.y = -v.rotation.y
 
 # ------------------------------------------------------------------ animación procedural
-func _animate(m: Node3D, mo: Mobj, spr: String, t: float, dt: float) -> void:
-	var kind: String = m.get_meta("kind")
+func _animate(c: Dictionary, mo: Mobj, spr: String, t: float, dt: float) -> void:
+	var m: Node3D = c.model
+	var kind: String = c.kind
 	var st: Array = Defs.STATES[mo.state]
 	var frac := 1.0 - (float(mo.tics) / maxf(1.0, st[2])) if st[2] > 0 else 0.0
 	var f: int = mo.frame
@@ -189,9 +264,9 @@ func _animate(m: Node3D, mo: Mobj, spr: String, t: float, dt: float) -> void:
 	if kind == "glb":
 		_animate_glb(m, cat, t); return
 	match kind:
-		"humanoid": _anim_humanoid(m, mo, cat, f, fr, frac, gib, t)
-		"beast": _anim_beast(m, cat, f, fr, frac, t)
-		"floater": _anim_floater(m, cat, f, fr, t)
+		"humanoid": _anim_humanoid(c, mo, cat, f, fr, frac, gib, t)
+		"beast": _anim_beast(c, cat, f, fr, frac, t)
+		"floater": _anim_floater(c, cat, f, fr, t)
 		"prop":
 			if spr == "BEXP":
 				var k := float(f) / 4.0
@@ -200,8 +275,8 @@ func _animate(m: Node3D, mo: Mobj, spr: String, t: float, dt: float) -> void:
 			else:
 				m.scale = Vector3.ONE; m.visible = true
 		"item":
-			if m.get_meta("spin", false): m.rotation.y += dt * 1.6
-			if m.get_meta("float", false): m.position.y = sin(t * 2.0) * 0.06
+			if c.spin: m.rotation.y += dt * 1.6
+			if c.float: m.position.y = sin(t * 2.0) * 0.06
 		"missile":
 			var vel := Vector3(mo.momx, mo.momz, -mo.momy)
 			if vel.length() > 0.1:
@@ -219,39 +294,57 @@ func _animate_glb(m: Node3D, cat: String, _t: float) -> void:
 
 ## Pose de reposo del modelo (encorvado, rodillas flexionadas, brazos listos). Cada modelo la define
 ## en su meta "pose"; la animación suma sus giros encima.
-static func rest_humanoid(m: Node3D) -> void:
-	var p: Dictionary = m.get_meta("pose", {})
+const JOINTS := {"hips": "hips", "torso": "hips/torso", "head": "hips/torso/head", "arm_l": "hips/torso/arm_l",
+	"arm_r": "hips/torso/arm_r", "fore_l": "hips/torso/arm_l/fore_l", "fore_r": "hips/torso/arm_r/fore_r",
+	"leg_l": "hips/leg_l", "leg_r": "hips/leg_r", "shin_l": "hips/leg_l/shin_l", "shin_r": "hips/leg_r/shin_r"}
+
+## Articulaciones de un modelo humanoide, por nombre corto (se buscan una sola vez por modelo).
+static func humanoid_joints(m: Node3D) -> Dictionary:
+	var j := {}
+	for k in JOINTS: j[k] = m.get_node_or_null(JOINTS[k])
+	return j
+
+## Pose de reposo del modelo (encorvado, rodillas flexionadas, brazos listos). Cada modelo la define
+## en su meta "pose"; la animación suma sus giros encima. `j` son sus articulaciones (humanoid_joints).
+static func rest_humanoid(m: Node3D, j: Dictionary = {}, p: Dictionary = {}, claws := false) -> void:
+	if j.is_empty():
+		j = humanoid_joints(m); p = m.get_meta("pose", {}); claws = m.get_meta("claws", false)
 	m.rotation = Vector3.ZERO; m.position = Vector3.ZERO
-	var claws: bool = m.get_meta("claws", false)
-	_j(m, "hips").position.y = p.get("hip_y", 0.78 if claws else 0.82)
-	_j(m, "hips").rotation = Vector3.ZERO
-	_j(m, "hips/torso").rotation = Vector3(p.get("hunch", -0.25 if claws else 0.0), 0, 0)
-	_j(m, "hips/torso/head").rotation = Vector3(p.get("head", 0.0), 0, 0)
+	j.hips.position.y = p.get("hip_y", 0.78 if claws else 0.82)
+	j.hips.rotation = Vector3.ZERO
+	j.torso.rotation = Vector3(p.get("hunch", -0.25 if claws else 0.0), 0, 0)
+	j.head.rotation = Vector3(p.get("head", 0.0), 0, 0)
 	var arm: Vector3 = p.get("arm", Vector3.ZERO)
-	_j(m, "hips/torso/arm_l").rotation = Vector3(arm.x, 0, -arm.z)
-	_j(m, "hips/torso/arm_r").rotation = Vector3(arm.x, 0, arm.z)
+	j.arm_l.rotation = Vector3(arm.x, 0, -arm.z)
+	j.arm_r.rotation = Vector3(arm.x, 0, arm.z)
 	var fore: float = p.get("fore", 0.0)
-	_j(m, "hips/torso/arm_l/fore_l").rotation = Vector3(fore, 0, 0)
-	_j(m, "hips/torso/arm_r/fore_r").rotation = Vector3(fore, 0, 0)
+	j.fore_l.rotation = Vector3(fore, 0, 0)
+	j.fore_r.rotation = Vector3(fore, 0, 0)
 	var knee: float = p.get("knee", 0.0)
-	for side in ["l", "r"]:
-		_j(m, "hips/leg_" + side).rotation = Vector3(knee * 0.5, 0, 0)          # muslo adelante
-		_j(m, "hips/leg_%s/shin_%s" % [side, side]).rotation = Vector3(-knee, 0, 0)   # espinilla atrás
+	j.leg_l.rotation = Vector3(knee * 0.5, 0, 0)          # muslo adelante
+	j.leg_r.rotation = Vector3(knee * 0.5, 0, 0)
+	j.shin_l.rotation = Vector3(-knee, 0, 0)              # espinilla atrás
+	j.shin_r.rotation = Vector3(-knee, 0, 0)
 
-static func _j(m: Node3D, path: String) -> Node3D:
-	return m.get_node_or_null(path)
-
-func _anim_humanoid(m: Node3D, mo: Mobj, cat: String, f: int, fr: Array, frac: float, gib: bool, t: float) -> void:
-	var hips := _j(m, "hips"); var torso := _j(m, "hips/torso")
-	var al := _j(m, "hips/torso/arm_l"); var ar := _j(m, "hips/torso/arm_r")
-	var fl := _j(m, "hips/torso/arm_l/fore_l"); var fr2 := _j(m, "hips/torso/arm_r/fore_r")
-	var ll := _j(m, "hips/leg_l"); var lr := _j(m, "hips/leg_r")
-	var sl := _j(m, "hips/leg_l/shin_l"); var sr := _j(m, "hips/leg_r/shin_r")
-	var head := _j(m, "hips/torso/head")
-	var flash := m.find_child("flash", true, false)
-	var claws: bool = m.get_meta("claws", false)
+func _anim_humanoid(c: Dictionary, mo: Mobj, cat: String, f: int, fr: Array, frac: float, gib: bool, t: float) -> void:
+	var m: Node3D = c.model; var j: Dictionary = c.j
+	var hips: Node3D = j.hips; var torso: Node3D = j.torso
+	var al: Node3D = j.arm_l; var ar: Node3D = j.arm_r
+	var fl: Node3D = j.fore_l; var fr2: Node3D = j.fore_r
+	var ll: Node3D = j.leg_l; var lr: Node3D = j.leg_r
+	var sl: Node3D = j.shin_l; var sr: Node3D = j.shin_r
+	var head: Node3D = j.head
+	var flash: Node3D = c.flash
+	var claws: bool = c.claws
 	m.visible = not gib
-	rest_humanoid(m)
+	if gib: return
+	if cat == "idle" and c.get("cat", "") == "idle":
+		# en reposo solo respiran torso y cabeza: no hace falta recolocar todo el esqueleto
+		torso.rotation.x = c.pose.get("hunch", -0.25 if claws else 0.0) + sin(t * 2.0) * 0.03
+		head.rotation.y = sin(t * 0.7 + mo.id) * 0.25
+		return
+	c.cat = cat
+	rest_humanoid(m, j, c.pose, claws)
 	if flash: flash.visible = false
 	match cat:
 		"idle":
@@ -283,8 +376,9 @@ func _anim_humanoid(m: Node3D, mo: Mobj, cat: String, f: int, fr: Array, frac: f
 			al.rotation.x += -dk * 1.5; ar.rotation.x += -dk * 1.2
 			ll.rotation.x += dk * 0.3
 
-func _anim_beast(m: Node3D, cat: String, f: int, fr: Array, frac: float, t: float) -> void:
-	var body := _j(m, "body"); var head := _j(m, "body/head"); var jaw := _j(m, "body/head/jaw")
+func _anim_beast(c: Dictionary, cat: String, f: int, fr: Array, frac: float, t: float) -> void:
+	var m: Node3D = c.model
+	var body: Node3D = c.j.body; var head: Node3D = c.j["body/head"]; var jaw: Node3D = c.j["body/head/jaw"]
 	m.rotation = Vector3.ZERO; m.visible = true
 	body.position.y = 0.75
 	if jaw: jaw.rotation.x = -0.22 - sin(t * 3.0) * 0.04     # boca entreabierta, jadeando
@@ -292,10 +386,9 @@ func _anim_beast(m: Node3D, cat: String, f: int, fr: Array, frac: float, t: floa
 		"walk", "idle":
 			var ph := ((f % 4) + frac) / 4.0 * TAU if cat == "walk" else t
 			var i := 0
-			for leg in body.get_children():
-				if str(leg.name).begins_with("leg_"):
-					leg.rotation.x = sin(ph + (PI if i % 3 == 0 else 0.0)) * (0.6 if cat == "walk" else 0.0)
-					i += 1
+			for leg: Node3D in c.legs:
+				leg.rotation.x = sin(ph + (PI if i % 3 == 0 else 0.0)) * (0.6 if cat == "walk" else 0.0)
+				i += 1
 			body.position.y += absf(sin(ph)) * 0.05
 		"attack":
 			if jaw: jaw.rotation.x = -0.22 - 0.75 * sin(clampf(float(f - fr[0]) / 3.0 + frac / 3.0, 0, 1) * PI)
@@ -307,8 +400,9 @@ func _anim_beast(m: Node3D, cat: String, f: int, fr: Array, frac: float, t: floa
 			m.rotation.z = dk * PI / 2
 			body.position.y = 0.75 - dk * 0.35
 
-func _anim_floater(m: Node3D, cat: String, f: int, fr: Array, t: float) -> void:
-	var body := _j(m, "body")
+func _anim_floater(c: Dictionary, cat: String, f: int, fr: Array, t: float) -> void:
+	var m: Node3D = c.model
+	var body: Node3D = c.j.body
 	m.rotation = Vector3.ZERO; m.visible = true; m.scale = Vector3.ONE
 	match cat:
 		"idle", "walk": body.position.y = 0.95 + sin(t * 2.0) * 0.05 if body.position.y > 0.7 else 0.6 + sin(t * 3.0) * 0.04

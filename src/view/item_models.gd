@@ -92,6 +92,9 @@ static func _build(spr: String) -> Node3D:
 		"CAND": return candle()
 		"CBRA": return candelabra()
 		"COL1", "COL2", "COL3", "COL4", "COL5", "COL6": return column(spr)
+		"POL5": return gore_pool()
+		"TRED", "TGRN", "TBLU": return torch({"TRED": Color(1.0, 0.25, 0.12), "TGRN": Color(0.3, 1.0, 0.35), "TBLU": Color(0.3, 0.5, 1.0)}[spr], 2.1)
+		"SMRT", "SMGT", "SMBT": return torch({"SMRT": Color(1.0, 0.25, 0.12), "SMGT": Color(0.3, 1.0, 0.35), "SMBT": Color(0.3, 0.5, 1.0)}[spr], 1.1)
 	return null
 
 ## Las armas usan los materiales de la vista en primera persona (contorno cálido): en el suelo
@@ -432,6 +435,41 @@ static func candelabra() -> Node3D:
 		Models.cyl(r, 0.035, 0.035, 0.14, _m(Color(0.86, 0.8, 0.62), 0.8, 0.0), Vector3(x, 1.27, 0), Vector3.ZERO, 10)
 		Models.sph(r, 0.025, glow(Color(1.0, 0.7, 0.25), 4.0), Vector3(x, 1.38, 0), Vector3(0.8, 1.6, 0.8))
 	r.set_meta("light", Color(1.0, 0.7, 0.3)); r.set_meta("static_light", true)
+	return r
+
+## Charco de sangre y vísceras: manchas planas superpuestas, restos de carne y un par de costillas.
+## Sin sombra de contacto (ya está pegado al suelo).
+static func gore_pool() -> Node3D:
+	var r := Node3D.new()
+	r.set_meta("kind", "item")
+	var blood := _no_rim(_m(Color(0.2, 0.0, 0.0), 0.12, 0.0))
+	var dark := _no_rim(_m(Color(0.09, 0.0, 0.0), 0.2, 0.0))
+	var flesh := _no_rim(_m(Color(0.42, 0.08, 0.07), 0.5, 0.0))
+	var bone := _no_rim(_m(Color(0.62, 0.56, 0.46), 0.6, 0.0))
+	Models.sph(r, 0.5, dark, Vector3(0, 0.0, 0), Vector3(1.0, 0.02, 0.8))
+	Models.sph(r, 0.34, blood, Vector3(0.18, 0.006, -0.1), Vector3(1.1, 0.03, 0.9))
+	Models.sph(r, 0.26, blood, Vector3(-0.22, 0.006, 0.16), Vector3(1.0, 0.03, 1.2))
+	for p in [[Vector3(0.05, 0.04, 0.02), Vector3(1.4, 0.6, 1.0)], [Vector3(-0.14, 0.035, -0.12), Vector3(1.0, 0.5, 1.3)], [Vector3(0.24, 0.03, 0.14), Vector3(0.9, 0.5, 0.9)]]:
+		Models.sph(r, 0.075, flesh, p[0], p[1])
+	for k in 3:
+		Models.cap(r, 0.012, 0.3, bone, Vector3(-0.05 + k * 0.07, 0.03, -0.02), Vector3(0.3, 0.5 + k * 0.15, PI / 2 - 0.25))
+	return r
+
+static func _no_rim(m: ShaderMaterial) -> ShaderMaterial:
+	var key := "norim|%s" % m.get_instance_id()
+	if not _mats.has(key):
+		var d: ShaderMaterial = m.duplicate()
+		d.set_shader_parameter("rim_strength", 0.0)
+		_mats[key] = d
+	return _mats[key]
+
+## Antorcha: poste metálico con cuenco y llama del color indicado (alta o baja).
+static func torch(c: Color, h: float) -> Node3D:
+	var r := _root(0.22)
+	Models.lathe(r, "torch%s" % h, PackedVector2Array([Vector2(0, 0), Vector2(0.16, 0), Vector2(0.16, 0.05), Vector2(0.06, 0.12), Vector2(0.04, 0.2), Vector2(0.035, h - 0.1), Vector2(0.13, h), Vector2(0.11, h + 0.04), Vector2(0, h + 0.02)]), gunmetal(), Vector3.ZERO, Vector3.ZERO, 14)
+	Models.sph(r, 0.1, glow(c, 4.0), Vector3(0, h + 0.12, 0), Vector3(1.0, 1.7, 1.0))
+	Models.sph(r, 0.06, glow(c.lightened(0.6), 5.0), Vector3(0, h + 0.1, 0), Vector3(1.0, 1.5, 1.0))
+	r.set_meta("light", c); r.set_meta("static_light", true)
 	return r
 
 ## Columna de piedra con basa y capitel (colores según la variante).

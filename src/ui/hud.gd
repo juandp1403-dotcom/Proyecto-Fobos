@@ -9,7 +9,7 @@ var player: DoomPlayer
 var tint: ColorRect
 var msg_label: Label
 var msg_time := 0.0
-var center_label: Label
+var center_label: RichTextLabel
 var center_bg: ColorRect
 var health_l: Label
 var armor_l: Label
@@ -121,12 +121,28 @@ func _ready() -> void:
 	center_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center_bg.visible = false
 	add_child(center_bg)
-	center_label = _label(self, 30, Color(1, 1, 1))
+	# pantallas centrales (muerte, intermisión) con la letra gruesa de los menús
+	var heavy := SystemFont.new()
+	heavy.font_names = PackedStringArray(["Impact", "Haettenschweiler", "Arial Black", "Sans-Serif"])
+	center_label = RichTextLabel.new()
+	center_label.bbcode_enabled = true
+	center_label.fit_content = true
+	center_label.scroll_active = false
+	center_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	center_label.custom_minimum_size = Vector2(960, 0)
+	center_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center_label.add_theme_font_override("normal_font", heavy)
+	center_label.add_theme_font_size_override("normal_font_size", 36)
+	center_label.add_theme_color_override("default_color", Color(0.92, 0.86, 0.8))
+	center_label.add_theme_color_override("font_outline_color", Color(0.1, 0.0, 0.0))
+	center_label.add_theme_constant_override("outline_size", 8)
+	center_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
+	center_label.add_theme_constant_override("shadow_offset_x", 3); center_label.add_theme_constant_override("shadow_offset_y", 4)
+	center_label.add_theme_constant_override("table_h_separation", 60)
 	center_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	center_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	center_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	center_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	center_label.grow_vertical = Control.GROW_DIRECTION_BOTH
+	add_child(center_label)
 
 func _label(parent: Node, size: int, c: Color) -> Label:
 	var l := Label.new()
@@ -253,9 +269,25 @@ func face_lump() -> String:
 		6: return "STFEVL%d" % pain
 	return "STFKILL%d" % pain
 
+## Texto central sencillo (vacío = ocultar).
 func show_center(t: String) -> void:
-	center_label.text = t
+	center_label.text = "[center]%s[/center]" % t if t != "" else ""
 	center_bg.visible = t != ""
+
+## Pantalla central con título grande en rojo, filas «etiqueta  valor» alineadas y una pista abajo.
+func show_screen(title: String, sub: String, rows: Array, hint: String) -> void:
+	var b := "[center][font_size=84][color=#dd2410]%s[/color][/font_size]" % title
+	if sub != "": b += "\n[font_size=34][color=#f0d8c8]%s[/color][/font_size]" % sub
+	b += "\n"
+	if rows.size() > 0:
+		b += "\n[table=2]"
+		for r in rows:
+			b += "[cell][color=#dd2410]%s[/color][/cell][cell][right]%s[/right][/cell]" % [r[0], r[1]]
+		b += "[/table]"
+	if hint != "": b += "\n\n[font_size=22][color=#c8b8a8]%s[/color][/font_size]" % hint
+	b += "[/center]"
+	center_label.text = b
+	center_bg.visible = true
 
 func on_hurt(from, cam_yaw: float, px: float, py: float) -> void:
 	if from == null: return

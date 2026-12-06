@@ -65,6 +65,7 @@ func get_tex(name: String, kind: String) -> Dictionary:
 			for lq in LIQUIDS:
 				if name.begins_with(lq): r.liquid = true; r.emission = r.albedo
 			r.frames = _anim_frames(name, kind)
+			if not r.liquid: r.normal = _relief_normal(img)
 	# 3) mods (PNG con el mismo nombre)
 	var folder: String = {"flat": "flats", "sky": "sky"}.get(kind, "textures")
 	var mp: String = mod_files.get(folder + "/" + name, mod_files.get("textures/" + name, ""))
@@ -83,6 +84,21 @@ func get_tex(name: String, kind: String) -> Dictionary:
 		r.albedo = _checker()
 	cache[key] = r
 	return r
+
+## Relieve para las texturas del WAD (que no traen normal map): alturas = luminancia, ampliadas ×4 con
+## interpolación suave para que el relieve no salga en escalones de píxel, y convertidas a normal map.
+const RELIEF_SCALE := 4
+const RELIEF_STRENGTH := 6.0
+func _relief_normal(src: Image) -> ImageTexture:
+	var h: Image = src.duplicate()
+	if h.is_compressed(): return null
+	h.convert(Image.FORMAT_RGBA8)
+	h.resize(h.get_width() * RELIEF_SCALE, h.get_height() * RELIEF_SCALE, Image.INTERPOLATE_CUBIC)
+	h.convert(Image.FORMAT_L8)
+	h.convert(Image.FORMAT_RGBA8)
+	h.bump_map_to_normal_map(RELIEF_STRENGTH)
+	h.generate_mipmaps()
+	return ImageTexture.create_from_image(h)
 
 func _has_alpha(img: Image) -> bool:
 	return img.detect_alpha() != Image.ALPHA_NONE
@@ -125,8 +141,16 @@ func _anim_frames(name: String, kind: String) -> Array:
 		return frames
 	return []
 
-## Imagen de un sprite del WAD o de un mod (para objetos sin modelo 3D).
+## Imagen de un sprite del WAD o de un mod (para objetos sin modelo 3D). Se decodifica una sola vez:
+## la vista la pide cada fotograma.
 func sprite_image(lump: String):
+	var key := "sprite:" + lump
+	if cache.has(key): return cache[key]
+	var r = _sprite_image(lump)
+	cache[key] = r
+	return r
+
+func _sprite_image(lump: String):
 	var mp: String = mod_files.get("sprites/" + lump, "")
 	if mp != "":
 		var img := _load_mod_png(mp)

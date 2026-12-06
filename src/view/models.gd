@@ -147,6 +147,104 @@ static func _lathe_mesh(profile: PackedVector2Array, seg: int) -> ArrayMesh:
 					st.set_normal(t[q * 2 + 1]); st.set_uv(Vector2(float(k) / seg, p0.y)); st.add_vertex(t[q * 2])
 	return st.commit()
 
+# ------------------------------------------------------------------ fusión de piezas
+## Las piezas de un modelo son decenas de MeshInstance3D: cada una cuesta un objeto que el renderizador
+## recorre y cuya transformada se propaga al moverse. merge_parts() junta, bajo cada articulación, las
+## piezas fijas sin nombre propio (las de nombre, como "flash" o "chain", las usa la animación) en una
+## sola malla con una superficie por material. La malla fusionada se guarda por `key` (el sprite):
+## todos los modelos de un mismo sprite son iguales y la comparten.
+static var _merged := {}
+static func merge_parts(root: Node3D, key: String) -> void:
+	_merge_node(root, root, key)
+
+static func _merge_node(root: Node3D, n: Node3D, key: String) -> void:
+	var parts: Array[MeshInstance3D] = []
+	for c in n.get_children():
+		if c is MeshInstance3D and str(c.name).begins_with("@") and c.visible and c.get_child_count() == 0 \
+				and c.mesh != null and c.material_override != null:
+			parts.append(c)
+		elif c is Node3D:
+			_merge_node(root, c, key)
+	if parts.size() < 2: return
+	var ck := key + "|" + str(root.get_path_to(n))
+	if not _merged.has(ck) or _merged[ck].count != parts.size():
+		_merged[ck] = _bake(parts)
+	var baked: Dictionary = _merged[ck]
+	for p in parts:
+		n.remove_child(p); p.free()
+	var mi := MeshInstance3D.new()
+	mi.name = "merged"
+	mi.mesh = baked.mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in baked.mats.size(): mi.set_surface_override_material(i, baked.mats[i])
+	n.add_child(mi)
+
+static var baked_shader: Shader = preload("res://shaders/model_baked.gdshader")
+static var _baked_mat: ShaderMaterial
+
+## Junta las piezas en una malla. Las de material de modelo (model.gdshader) van todas a UNA superficie
+## con su material escrito en los vértices (model_baked.gdshader): una sola llamada de dibujo. Las demás
+## (luces sin sombreado) quedan en una superficie por material.
+static func _bake(parts: Array[MeshInstance3D]) -> Dictionary:
+	var groups := {}          # material (o "baked") -> [[malla, transformada, material], ...]
+	for p in parts:
+		var m: Material = p.material_override
+		var k = "baked" if m is ShaderMaterial and (m as ShaderMaterial).shader == model_shader else m
+		if not groups.has(k): groups[k] = []
+		groups[k].append([p.mesh, p.transform, m])
+	if _baked_mat == null:
+		_baked_mat = ShaderMaterial.new(); _baked_mat.shader = baked_shader
+	var out := ArrayMesh.new()
+	var mats := []
+	for k in groups:
+		var baked: bool = k is String
+		var verts := PackedVector3Array(); var norms := PackedVector3Array(); var uvs := PackedVector2Array()
+		var c0 := PackedFloat32Array(); var c1 := PackedFloat32Array(); var c2 := PackedFloat32Array()
+		var idx := PackedInt32Array()
+		for g in groups[k]:
+			var mesh: Mesh = g[0]; var xf: Transform3D = g[1]
+			var nb := xf.basis.inverse().transposed()      # las normales con escala no uniforme
+			var pm := _material_params(g[2]) if baked else PackedFloat32Array()
+			for s in mesh.get_surface_count():
+				var a := mesh.surface_get_arrays(s)
+				var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+				var nn: PackedVector3Array = a[Mesh.ARRAY_NORMAL] if a[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+				var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV] if a[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+				var base := verts.size()
+				for i in v.size():
+					verts.append(xf * v[i])
+					norms.append((nb * nn[i]).normalized() if i < nn.size() else Vector3.UP)
+					uvs.append(uv[i] if i < uv.size() else Vector2.ZERO)
+					if baked:
+						c0.append_array(pm.slice(0, 4)); c1.append_array(pm.slice(4, 8)); c2.append_array(pm.slice(8, 12))
+				if a[Mesh.ARRAY_INDEX] != null:
+					for i: int in a[Mesh.ARRAY_INDEX]: idx.append(base + i)
+				else:
+					for i in v.size(): idx.append(base + i)
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = verts; arr[Mesh.ARRAY_NORMAL] = norms; arr[Mesh.ARRAY_TEX_UV] = uvs; arr[Mesh.ARRAY_INDEX] = idx
+		var flags := 0
+		if baked:
+			arr[Mesh.ARRAY_CUSTOM0] = c0; arr[Mesh.ARRAY_CUSTOM1] = c1; arr[Mesh.ARRAY_CUSTOM2] = c2
+			flags = (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) 				| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) 				| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, flags)
+		mats.append(_baked_mat if baked else k)
+	return {"mesh": out, "mats": mats, "count": parts.size()}
+
+## Parámetros de un material de modelo, ya en espacio lineal (los uniform "source_color" se convierten
+## al usarse; en los vértices hay que hacerlo antes): color+rugosidad, brillo+metalicidad, contorno.
+static func _material_params(m: ShaderMaterial) -> PackedFloat32Array:
+	var col: Color = m.get_shader_parameter("color") if m.get_shader_parameter("color") != null else Color(0.6, 0.6, 0.6)
+	var glow: Color = m.get_shader_parameter("glow_color") if m.get_shader_parameter("glow_color") != null else Color(0, 0, 0)
+	var gs: float = m.get_shader_parameter("glow_strength") if m.get_shader_parameter("glow_strength") != null else 0.0
+	var rough: float = m.get_shader_parameter("roughness") if m.get_shader_parameter("roughness") != null else 0.6
+	var metal: float = m.get_shader_parameter("metallic") if m.get_shader_parameter("metallic") != null else 0.2
+	var rim: Color = m.get_shader_parameter("rim_color") if m.get_shader_parameter("rim_color") != null else Color(1.0, 0.42, 0.22)
+	var rs: float = m.get_shader_parameter("rim_strength") if m.get_shader_parameter("rim_strength") != null else 0.45
+	var cl := col.srgb_to_linear(); var gl := glow.srgb_to_linear(); var rl := rim.srgb_to_linear()
+	return PackedFloat32Array([cl.r, cl.g, cl.b, rough, gl.r * gs, gl.g * gs, gl.b * gs, metal, rl.r, rl.g, rl.b, rs])
+
 static func joint(p: Node3D, nm: String, pos: Vector3) -> Node3D:
 	var n := Node3D.new(); n.name = nm; n.position = pos
 	p.add_child(n)

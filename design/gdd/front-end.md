@@ -1,6 +1,6 @@
 # Front-end: menú, transición, intermisión y muerte
 
-> **Status**: Implemented · **Last Updated**: 2026-12-05 · **Layer**: Presentation · **Priority**: MVP
+> **Status**: Implemented · **Last Updated**: 2026-12-06 · **Layer**: Presentation · **Priority**: MVP
 > **Port de**: `g_game.c` (`G_InitNew`, `G_DoCompleted`, `G_WorldDone`, `G_DoReborn`, `pars[][]`), `f_wipe.c` (la idea del fundido) · **Key deps**: WAD/assets, status-bar, audio
 > **Estilo:** 3D moderno en todo el juego (decisión del 2026-12-04, ver renderer). No se usan las pantallas de patches del WAD (`TITLEPIC`, `M_*`, `WI*`): los menús son interfaz moderna a resolución nativa sobre el propio mundo 3D.
 
@@ -9,12 +9,19 @@ Todo lo que rodea a la partida: un menú moderno con el Hangar de Fobos en 3D de
 
 ## Detailed Rules
 
-### 1. Menú principal
-- **Fondo:** el nivel incluido renderizado en 3D, con la simulación parada y una cámara que gira lentamente en el centro del hangar; encima, un velo oscuro para que el texto se lea.
-- **Opciones:** Continuar (solo en pausa) · Jugar: Hangar de Fobos · Jugar mapa del WAD (lista con los mapas del WAD cargado) · Cargar WAD… · Dificultad (las 5 de DOOM, en español) · ajustes · Salir.
-- **Ajustes:** sensibilidad, campo de visión, volumen de efectos, volumen de música, mirar arriba/abajo (desactivado por defecto), invertir Y, autoapuntado vertical de DOOM, bloom, pantalla completa y automapa superpuesto. Se guardan en `user://ajustes.json`.
-- Navegable con ratón, teclado (Tab/flechas + Intro) y mando.
-- **Esc** abre y cierra el menú de pausa, también estando muerto.
+### 1. Menús (estructura de `m_menu.c`, arte propio)
+- **Fondo:** el nivel incluido renderizado en 3D, con la simulación parada y una cámara que gira lentamente en el centro del hangar; encima, un velo en degradado (más oscuro arriba y abajo).
+- **Aspecto:** logotipo "PROYECTO / FOBOS" en letra gruesa roja con contorno y sombra; opciones grandes en mayúsculas, rojas, y la elegida más clara con el **icono del juego parpadeando** a su izquierda (el papel de la calavera de DOOM). Abajo, una sola línea de ayuda (↑↓ elegir · Intro aceptar · Esc volver) y la versión. Nada más en pantalla: los ajustes y los controles viven en sus páginas.
+- **Páginas** (Esc vuelve a la anterior; en el menú de pausa, Esc continúa):
+  - **Principal:** (CONTINUAR) · NUEVA PARTIDA · OPCIONES · CÓMO SE JUEGA · CRÉDITOS · (ABANDONAR PARTIDA) · SALIR. Las opciones entre paréntesis solo aparecen en pausa.
+  - **¿Qué nivel?** (la "elección de episodio"): HANGAR DE FOBOS (incluido) y E1M1: HANGAR (DOOM). Sin un WAD con E1M1, esta sale desactivada con la nota "pon doom1.wad junto al .exe" y aparece BUSCAR WAD….
+  - **Elige la dificultad:** las 5 de DOOM en español, marcada "Hazme daño en abundancia". **Pesadilla** pide confirmación, como en DOOM.
+  - **Opciones:** sensibilidad, campo de visión, volumen de efectos y de música (barras de 16 casillas, como el "termómetro" de DOOM; ← → o clic) y SÍ/NO para mirar arriba/abajo, invertir Y, autoapuntado vertical, bloom, automapa superpuesto, oclusión ambiental (SSAO, desactivada por defecto) y resolución dinámica (activada), más la barra de resolución 3D (50–100 %, tope de la dinámica) y dos selectores (← → o Intro): **Pantalla** COMPLETA / VENTANA y **Tamaño de ventana** 1280×720 / 1600×900 / 1920×1080 (limitado al área útil del monitor y centrado; solo se impone al elegirlo, así que estirar la ventana a mano se respeta). Se guardan al momento en `user://ajustes.json`.
+  - **Cómo se juega:** tabla de controles de teclado, ratón y mando.
+  - **Créditos:** licencia GPL, origen del código de DOOM, aviso de marca, que los datos de E1M1 no van incluidos y la dirección del código fuente (el .exe lleva así su aviso de licencia).
+  - **Salir / Abandonar:** confirmación con NO marcado; S/N también responden.
+- **Entrada:** teclado (flechas o WASD, Intro, Esc), ratón (pasar por encima elige, clic acepta, clic en la barra la ajusta) y mando (cruceta, A, B/Start).
+- **Sonidos:** `pstop` al moverse o ajustar, `pistol` al aceptar, `swtchx` al volver.
 
 ### 2. Entrar en un nivel
 `G_InitNew(skill, mapa)` → carga del nivel → **fundido en columnas** → juego.
@@ -26,10 +33,11 @@ Todo lo que rodea a la partida: un menú moderno con el Hangar de Fobos en 3D de
 - Pantalla moderna sobre el último fotograma oscurecido (sin el arma): "<MAPA> COMPLETADO" y los contadores **Enemigos %, Objetos %, Secretos %, Tiempo y Par**, que suben uno tras otro con el sonido `pistol` en cada paso y terminan con `barexp`.
 - **Par de E1M1 = 30 s** (`pars[1][1]`); el nivel incluido no tiene par.
 - Usar o disparar completa los contadores; una segunda pulsación continúa.
-- **Siguiente nivel:** tras un mapa del WAD se carga el siguiente si existe (o el secreto `ExM9` si se salió por la salida secreta). Si no existe, o tras el nivel incluido, se muestra "Fin de la demo de Fobos" y se vuelve al menú.
+- **Aspecto:** título del nivel en rojo grande ("E1M1: HANGAR"), "COMPLETADO" debajo y una tabla con las etiquetas en rojo y los valores alineados a la derecha.
+- **Fin del juego:** el juego abarca **un nivel completo**. Tras la intermisión del Hangar de Fobos o de E1M1 no se carga el siguiente: fundido al menú y página **"¡NIVEL SUPERADO!"** con el nivel, el tiempo, los enemigos abatidos y los secretos encontrados.
 
 ### 4. Muerte
-Pantalla con "HAS MUERTO"; pulsar Usar → `G_DoReborn` → el nivel se reinicia desde cero con las armas y la munición iniciales (en un jugador DOOM no guarda nada del intento anterior).
+Pantalla con "HAS MUERTO" en rojo grande y la pista "Pulsa USAR para reintentar · Esc para el menú"; pulsar Usar → `G_DoReborn` → el nivel se reinicia desde cero con las armas y la munición iniciales (en un jugador DOOM no guarda nada del intento anterior).
 
 ## Formulas
 - **Porcentajes:** `kills% = killcount × 100 / totalkills` (100 si `totalkills = 0`); igual para objetos y secretos. Ejemplo: 7 de 10 enemigos → 70 %.
@@ -47,11 +55,12 @@ Pantalla con "HAS MUERTO"; pulsar Usar → `G_DoReborn` → el nivel se reinicia
 - **Lo usan:** —
 
 ## Tuning Knobs
-Velocidad de giro de la cámara del menú (0,05 rad/s), opacidad del velo (0,6), columnas del fundido (160).
+Velocidad de giro de la cámara del menú (0,05 rad/s), degradado del velo (0,88 / 0,55 / 0,92), parpadeo del cursor (0,46 s, 70 % encendido), casillas de las barras (16), columnas del fundido (160).
 
 ## Acceptance Criteria
 - [ ] El flujo Menú → Dificultad → Jugar → fundido → nivel funciona solo con el teclado y solo con el ratón.
 - [ ] La intermisión de E1M1 muestra Par 0:30.
 - [ ] Morir y pulsar Usar reinicia el nivel con 100 de vida, 50 balas y solo la pistola y el puño.
 - [ ] Esc abre la pausa también estando muerto.
-- [ ] Tras el nivel incluido aparece "Fin de la demo de Fobos" y se vuelve al menú.
+- [x] Tras el nivel incluido o E1M1 aparece "¡NIVEL SUPERADO!" y se vuelve al menú (captura en `production/qa/evidence/`).
+- [x] Recorridos del menú con teclado: `tests/test_menu.gd`.

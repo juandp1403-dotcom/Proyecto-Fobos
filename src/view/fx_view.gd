@@ -141,5 +141,7 @@ func _process(dt: float) -> void:
 		var l: OmniLight3D = lights[k]
 		if k < all.size():
 			l.position = all[k].p; l.light_color = all[k].c; l.light_energy = all[k].e; l.omni_range = all[k].r
+			l.visible = true
 		else:
 			l.light_energy = 0.0
+			l.visible = false     # apagada del todo: no entra en el reparto de luces por clúster

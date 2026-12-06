@@ -1,4 +1,4 @@
-# Estado del proyecto (v0.2.0, 2026-12-05)
+# Estado del proyecto (v0.3.0, 2026-12-06)
 
 ## Hecho y probado
 | Sistema | GDD | Archivo | Cómo se probó |
@@ -22,6 +22,21 @@
 | Mods (PNG, GLB, OGG/WAV, defs.json, PWAD) | wad-assets | `main.gd` | sin prueba con un mod real |
 | Exportación a Windows (.exe con todo dentro) y Linux | — | `export_presets.cfg` | la versión Linux arranca y juega |
 
+## v0.3.0 (2026-12-06): un nivel completo, menús al estilo DOOM y .exe autosuficiente
+| Novedad | GDD | Archivo | Cómo se probó |
+|---|---|---|---|
+| Menús con la estructura de los de DOOM: principal, ¿qué nivel?, dificultad (Pesadilla con confirmación), opciones con barras, cómo se juega, créditos con la licencia, salir con confirmación; cursor parpadeante | front-end | `src/ui/main_menu.gd` | `tests/test_menu.gd` (14 comprobaciones) + capturas |
+| Intermisión y muerte con título rojo grande y tabla alineada | front-end | `src/ui/hud.gd` | capturas |
+| El juego termina tras el primer nivel (Hangar de Fobos o E1M1) con la página "¡NIVEL SUPERADO!" | front-end | `src/main.gd` | recorrido completo E1M1 → intermisión → menú |
+| E1M1 de `doom1.wad` verificado: 0 especiales sin portar, 0 texturas o flats que falten, música, 3 secretos; cifras reales en el GDD | e1m1 | `tests/e1m1_report.gd` | informe con doom1.wad v1.9 (SHA-1 5b2e249b…) + capturas |
+| Nombre de los niveles de DOOM en el título ("E1M1 — Hangar") | e1m1 | `src/main.gd` | captura |
+| Relieve en las texturas del WAD: normal map generado a 4× desde la luminancia | renderer | `src/view/texture_bank.gd` | captura antes/después |
+| .exe autosuficiente: icono propio, versión en las propiedades, respaldo a D3D12/OpenGL si no hay Vulkan, busca el WAD junto al .exe | — | `project.godot`, `export_presets.cfg`, `assets/icon.*` | arrancado solo desde una carpeta vacía |
+| Rendimiento en E1M1 a 1080p (Intel Iris Xe): de 30 FPS a 65–80 FPS de media. Las piezas de cada modelo se fusionan en una malla con el material en los vértices (3519 → 1681 nodos, un dibujo por pieza); los objetos quietos no se recolocan; animación y luz solo para lo que se ve; los sprites de respaldo ya no se decodifican cada fotograma; el arma se dibuja solo en su recuadro de pantalla y sin MSAA; FXAA en vez de MSAA; brillo a menor resolución; SSAO opcional (desactivado); física de Godot a 60 Hz (a 35 Hz el reloj ajustaba los fotogramas a 28,6 ms) | renderer | `things_view.gd`, `models.gd`, `shaders/model_baked.gdshader`, `weapon_view.gd`, `texture_bank.gd`, `main.gd` | `--fps N` (media, 1 % bajo, script/CPU/GPU por fotograma) en cuatro zonas de E1M1 con el .exe de release; `--gpu-profile` |
+| Resolución dinámica (Opciones): mide script + render y baja la resolución 3D (FSR, 60–100 %) cuando un fotograma pasa de ~15,6 ms; solo vuelve a subir tras ~10 s holgados. HUD y menús siempre nítidos | renderer, front-end | `src/main.gd` (`_dyn_res`) | mismo banco de pruebas: 69–80 FPS de media, 1 % bajo 52–55 (41 en combate cuerpo a cuerpo) |
+| Opciones de pantalla: PANTALLA (COMPLETA / VENTANA) y TAMAÑO DE VENTANA (1280×720, 1600×900, 1920×1080), además de oclusión ambiental, resolución dinámica y resolución 3D | front-end | `src/ui/main_menu.gd` (filas "choice"), `src/main.gd` (`_apply_window_size`) | `tests/test_menu.gd` (17 comprobaciones) + capturas a 1280×720 y 1600×900 |
+| Modelos propios para el charco de vísceras (POL5, el único thing de E1M1 que aún usaba el sprite del WAD) y las antorchas (TRED/TGRN/TBLU y sus versiones bajas) | renderer | `src/view/item_models.gd` | `tests/item_preview.gd` + captura en E1M1 |
+
 ## v0.2.0 (2026-12-05): estilo 3D moderno en todo el juego
 Decisión: toda la presentación es 3D moderna (ver `design/gdd/renderer.md`); se descarta el modo "Clásico" de 320×200.
 El GDD (brief, renderer, status-bar, front-end, automap, wad-assets, weapons, audio, e1m1) se actualizó a esta decisión.
@@ -33,7 +48,7 @@ El GDD (brief, renderer, status-bar, front-end, automap, wad-assets, weapons, au
 | Música: lector MUS + sintetizador por familias GM + percusión; tema original "Hangar de Fobos" | audio | `src/view/music_player.gd` | test del lector y del tema + grabación con Movie Maker (nivel sin saturar) |
 | Menú con el Hangar en 3D de fondo, volumen de música, pantalla completa (F11 / Alt+Intro), automapa superpuesto | front-end | `src/main.gd` | captura |
 | Fundido en columnas (algoritmo de `f_wipe.c`) al entrar, reiniciar y salir de un nivel | front-end | `src/main.gd`, `shaders/melt.gdshader` | captura a mitad del fundido |
-| Intermisión con contadores animados (pistol/barexp) y "Fin de la demo de Fobos" | front-end | `src/main.gd` | test de la salida + capturas |
+| Intermisión con contadores animados (pistol/barexp) y vuelta al menú | front-end | `src/main.gd` | test de la salida + capturas |
 | Mirar arriba/abajo desactivado por defecto; Esc también estando muerto; Intro repite el último mensaje | renderer, status-bar | `src/main.gd`, `src/ui/hud.gd` | — |
 | El .exe arranca solo desde una carpeta vacía, sin Godot instalado | — | `build/windows/ProyectoFobos.exe` | probado en Windows 11 + Intel Iris Xe |
 | Objetos nuevos: botiquines, estimulantes, viales, fragmentos y chalecos de armadura, esferas, cargador, lata de munición, cartuchos, cajas, cohetes, células, mochila, llaves, traje antirradiación plegado, mapa, gafas, lámparas, velas, columnas; escala de legibilidad por objeto (`PICKUP_SCALE`) y contorno neutro | renderer | `src/view/item_models.gd`, `models.gd` (`rbox`, `lathe`, `ring`) | `tests/item_preview.gd` + capturas en `production/qa/evidence/2026-12-05-*` |
@@ -42,11 +57,12 @@ El GDD (brief, renderer, status-bar, front-end, automap, wad-assets, weapons, au
 
 ## Pendiente
 - **Punto fijo 16.16** en la simulación (`sim-core.md`): ahora usa `float`. Hace falta para reproducir demos `.lmp` sin desincronizarse.
-- **Verificar E1M1 original** con `doom1.wad` (solo se ha probado con Freedoom y con el nivel incluido).
+- **Fidelidad estricta de E1M1** (`e1m1.md` §3, pruebas 2–6): comparar spawns y tiempos con Chocolate Doom y reproducir una demo `.lmp` sin desincronizarse. La estructura, los especiales y las texturas ya están verificados.
 - Guardar/cargar partida, reproducción de demos `.lmp`.
 - Efecto "fuzz" del Espectro (ahora parpadea) y los monstruos de DOOM II (las acciones sin portar se avisan en el registro y no rompen el juego).
-- Las decoraciones de DOOM sin modelo propio (cadáveres, árboles, antorchas…) usan el sprite del WAD.
-- Icono propio del .exe (necesita `rcedit` configurado en Godot).
+- Las decoraciones de DOOM sin modelo propio usan el sprite del WAD. En el episodio 1 ya no queda ninguna; en los demás, cadáveres, árboles, etc.
+- **Paredes, suelos y techos de E1M1** salen del WAD del jugador (son de id Software y no se pueden incluir). Para que el nivel use solo arte propio haría falta un paquete de texturas originales con los mismos nombres (unas 32 de pared y 22 planas), respetando la alineación de puertas e interruptores.
+- 60 FPS a 1080p en una gráfica integrada se sostienen bajando la resolución 3D en las zonas cargadas; cada cambio de resolución da un tirón de ~40 ms (Godot rehace los búferes).
 
 ## Pase visual (atmósfera, texturas, enemigos, arma y HUD)
 

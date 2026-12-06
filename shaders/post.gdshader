@@ -1,7 +1,7 @@
 // Proyecto Fobos — posproceso de pantalla: gradación de color, viñeta y grano. Se dibuja
 // después del mundo y del arma, y antes del HUD (que queda nítido).
 shader_type canvas_item;
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;   // 1:1, sin mipmaps (generarlos cada fotograma es caro)
 uniform float vignette = 0.55;
 uniform float grain = 0.035;
 uniform float saturation = 0.92;

@@ -3,13 +3,20 @@
 extends Node
 
 const S := 1.0 / 32.0
-const VERSION := "0.2.0"
+const VERSION := "0.3.0"
 const SKILLS := ["Soy demasiado joven para morir", "Hey, no tan fuerte", "Hazme daño en abundancia", "Ultraviolencia", "Pesadilla"]
 const PARS := {"E1M1": 30, "E1M2": 75, "E1M3": 120, "E1M4": 90, "E1M5": 165, "E1M6": 180, "E1M7": 180, "E1M8": 30, "E1M9": 165,
 	"E2M1": 90, "E2M2": 90, "E2M3": 90, "E2M4": 120, "E2M5": 90, "E2M6": 360, "E2M7": 240, "E2M8": 30, "E2M9": 170,
 	"E3M1": 90, "E3M2": 45, "E3M3": 90, "E3M4": 150, "E3M5": 90, "E3M6": 90, "E3M7": 165, "E3M8": 30, "E3M9": 135}
 
+## Nombres de los niveles (hu_stuff.c, mapnames[]), en español.
+const MAP_NAMES := {
+	"E1M1": "Hangar", "E1M2": "Planta nuclear", "E1M3": "Refinería de toxinas", "E1M4": "Centro de mando",
+	"E1M5": "Laboratorio de Fobos", "E1M6": "Procesamiento central", "E1M7": "Estación de cómputo",
+	"E1M8": "Anomalía de Fobos", "E1M9": "Base militar"}
+
 var wad: WadStack = null
+var wad_file := ""
 var mod_files := {}
 var glb_models := {}
 var mod_log := []
@@ -23,7 +30,7 @@ var acc := 0.0
 var mouse_dx := 0.0
 var mouse_dy := 0.0
 var settings := {"sens": 1.0, "invert": false, "autoaim": false, "fov": 90.0, "glow": true, "volume": 0.8, "music": 0.7,
-	"freelook": false, "fullscreen": false, "map_overlay": false}   # freelook desactivado por defecto (renderer.md)
+	"freelook": false, "fullscreen": false, "map_overlay": false, "ssao": false, "res3d": 1.0, "dynres": true, "winsize": "1280x720"}   # freelook desactivado por defecto (renderer.md)
 var carry = null
 
 var world_env: WorldEnvironment
@@ -35,12 +42,9 @@ var sounds: SoundBank
 var weapon: WeaponView
 var hud: Hud
 var post: ColorRect
-var menu: Control
+var menu: MainMenu
 var ui: CanvasLayer
-var map_select: OptionButton
-var status_l: Label
 var file_dialog: FileDialog
-var resume_btn: Button
 var automap: Automap
 var melt_layer: CanvasLayer
 var melt: TextureRect
@@ -64,6 +68,31 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	for i in args.size():
 		if args[i].begins_with("--") and i + 1 < args.size(): test[args[i].substr(2)] = args[i + 1]
+	if test.has("dynres"): settings.dynres = test.dynres == "1"; _apply_settings()   # solo esta ejecución
+	if test.has("fs"):   # pantalla completa solo para esta ejecución (no se guarda)
+		settings.fullscreen = true; _apply_settings()
+	if test.has("off"):  # medir el coste de cada efecto: --off ssao,glow,msaa,fog,post,aniso
+		var off: PackedStringArray = test.off.split(",")
+		var e := world_env.environment
+		if "ssao" in off: e.ssao_enabled = false
+		if "glow" in off: e.glow_enabled = false
+		if "fog" in off: e.fog_enabled = false
+		if "post" in off: post.visible = false; post.set_meta("off", true)
+		if "msaa" in off: get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+		if "aniso" in off: get_viewport().anisotropic_filtering_level = Viewport.ANISOTROPY_DISABLED
+		if "smaa" in off: get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+		if "weapon" in off: weapon.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if test.has("aa"): get_viewport().screen_space_aa = {"fxaa": Viewport.SCREEN_SPACE_AA_FXAA, "smaa": Viewport.SCREEN_SPACE_AA_SMAA}.get(test.aa, Viewport.SCREEN_SPACE_AA_DISABLED)
+	if test.has("glowlv"):
+		var lv: PackedStringArray = test.glowlv.split(",")
+		for i in lv.size(): world_env.environment.set_glow_level(i, float(lv[i]))
+	if test.has("on"):   # y al revés: --on ssao,msaa (calidad alta)
+		var on: PackedStringArray = test.on.split(",")
+		if "ssao" in on: world_env.environment.ssao_enabled = true
+		if "msaa" in on: get_viewport().msaa_3d = Viewport.MSAA_2X
+	if test.has("scale"):  # resolución 3D reducida con FSR
+		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+		get_viewport().scaling_3d_scale = float(test.scale)
 	if test.has("wad"): _load_wad_file(test.wad)
 	if test.has("autostart"):
 		skill = int(test.get("skill", "3"))
@@ -110,7 +139,6 @@ func _input(ev: InputEvent) -> void:
 		automap.toggle()
 	if ev.is_action_pressed("pause"):
 		if state in ["play", "dead"]: _pause(true)
-		elif state == "pause": _pause(false)
 	if state == "play" and ev is InputEventMouseButton and ev.pressed:
 		if ev.button_index == MOUSE_BUTTON_WHEEL_UP: _cycle_weapon(1)
 		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN: _cycle_weapon(-1)
@@ -163,10 +191,10 @@ func _base_dirs() -> Array:
 func _auto_iwad() -> void:
 	for d in _base_dirs():
 		for name in ["doom.wad", "doom1.wad", "DOOM.WAD", "DOOM1.WAD", "freedoom1.wad", "doom2.wad", "freedoom2.wad"]:
-			var path: String = d + "wads/" + name
-			if FileAccess.file_exists(path):
-				_load_wad_file(path)
-				return
+			for path in [d + name, d + "wads/" + name]:   # junto al .exe o en su carpeta wads/
+				if FileAccess.file_exists(path):
+					_load_wad_file(path)
+					return
 
 func _load_wad_file(path: String) -> void:
 	var buf := FileAccess.get_file_as_bytes(path)
@@ -180,6 +208,7 @@ func _load_wad_file(path: String) -> void:
 		wad.add_wad(buf, path.get_file()); _status("PWAD añadido: " + path.get_file())
 	else:
 		wad = w
+		wad_file = path.get_file()
 		for p in mod_files.get("__pwads", []):
 			wad.add_wad(FileAccess.get_file_as_bytes(p), p.get_file())
 		_status("WAD cargado: %s (%d mapas)" % [path.get_file(), wad.map_names().size()])
@@ -244,7 +273,9 @@ func _build_scene() -> void:
 	env.glow_bloom = 0.04
 	env.glow_hdr_threshold = 1.0
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-	env.ssao_enabled = true              # solo Forward+; el de compatibilidad lo ignora
+	# niveles del brillo desplazados uno hacia resoluciones menores (mismo halo, la mitad de coste)
+	for i in 7: env.set_glow_level(i, [0.0, 0.0, 0.8, 0.4, 0.1, 0.0, 0.0][i])
+	env.ssao_enabled = settings.ssao     # solo Forward+; caro en gráficas integradas (desactivado por defecto)
 	env.ssao_radius = 1.2
 	env.ssao_intensity = 1.6
 	env.fog_enabled = true               # penumbra de profundidad
@@ -298,6 +329,7 @@ func _start_level(name: String, keep: bool, with_melt := true) -> void:
 	if with_melt: _start_melt()
 	attract = false
 	_load_level(name, keep)
+	dyn_hold = 120; _dyn_costs.clear()
 	state = "play"
 	_show_menu(false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -343,7 +375,7 @@ func _load_level(name: String, keep: bool) -> void:
 	hud.player = game.player
 	hud.reset_face()
 	hud.show_center("")
-	var title := "%s — %s" % [name, level.title if name == "FOBOS1" else name]
+	var title := "%s — %s" % [name, level.title if name == "FOBOS1" else MAP_NAMES.get(name, name)]
 	hud.show_message(title)
 	automap.setup(game, title)
 	automap.active = false; automap.visible = false
@@ -388,6 +420,33 @@ func _update_melt(dt: float) -> void:
 	_push_melt()
 
 var test_frame := 0
+var fps_times := PackedFloat32Array()
+var fps_gpu := 0.0; var fps_cpu := 0.0; var fps_script := 0.0
+var _script_t0 := 0
+## Medición de rendimiento: --fps N toma N fotogramas tras 60 de calentamiento e imprime media, 1 % bajo y peor.
+func _fps_sample(dt: float) -> void:
+	var vp := get_viewport().get_viewport_rid()
+	if test_frame < 60:
+		RenderingServer.viewport_set_measure_render_time(vp, true); return
+	fps_times.append(dt)
+	fps_gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+	fps_cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp)
+	if fps_times.size() >= int(test.fps):
+		var sorted := fps_times.duplicate(); sorted.sort()
+		var total := 0.0
+		for v in fps_times: total += v
+		var p99: float = sorted[int(sorted.size() * 0.99) - 1]
+		print("[Fobos] FPS media %.1f · 1%% bajo %.1f · peor fotograma %.1f ms · %d fotogramas · %s · %s" % [
+			fps_times.size() / total, 1.0 / p99, sorted[-1] * 1000.0, fps_times.size(), get_viewport().get_visible_rect().size, map_name])
+		print("[Fobos] proceso %.2f ms · draw calls %d · objetos %d · primitivas %d · nodos %d" % [
+			Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+			Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+			Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
+			Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+		var nf := fps_times.size()
+		print("[Fobos] por fotograma: script %.2f ms · render CPU %.2f ms · render GPU %.2f ms · resolución 3D media %d %%" % [fps_script / 1000.0 / nf, fps_cpu / nf, fps_gpu / nf, roundi(_dyn_sum / nf * 100.0)])
+		get_tree().quit()
 func _test_step() -> void:
 	test_frame += 1
 	var walk: String = test.get("walk", "")
@@ -398,6 +457,14 @@ func _test_step() -> void:
 		else: Input.action_release("use")
 		if walk.contains("x"): Input.action_press("fire")
 	if test.has("yaw") and test_frame == 2: game.player.mo.angle = deg_to_rad(float(test.yaw))
+	if test.has("menu") and test_frame == 2:   # captura de una página del menú
+		if test.get("pause", "") != "": _pause(true)
+		menu.open(test.menu)
+		if test.menu == "end": menu.end_text = "Has limpiado E1M1: Hangar en 2:41,\ncon 6 de 6 enemigos abatidos y 2 de 3 secretos.\n\nEl resto de la base de Fobos sigue a oscuras.\nGracias por jugar."; menu.open("end")
+	if test.has("die") and test_frame == int(test.die): game.damage_mobj(game.player.mo, null, null, 1000)
+	if test.has("finish") and test_frame == int(test.finish): game.exit_level(false)
+	if test.has("next") and test_frame == int(test.next) and state == "inter":   # Usar dos veces: completar y continuar
+		_inter_press(); _inter_press()
 	if test.has("weapon") and test_frame == 2:   # captura de un arma concreta en primera persona
 		game.player.weaponowned[int(test.weapon)] = true
 		game.player.ammo = game.player.maxammo.duplicate()
@@ -423,7 +490,53 @@ func _test_step() -> void:
 		print("[Fobos] captura guardada en ", test.shot, " tics=", game.leveltime, " salud=", game.player.health, " kills=", game.player.killcount)
 		get_tree().quit()
 
+## Resolución dinámica: mide lo que cuesta cada fotograma (script + render en CPU + GPU) y baja o
+## sube la resolución 3D (reescalada con FSR; HUD y menús siguen nítidos) para no pasar de los
+## 16,7 ms de 60 FPS. Nunca pasa de la "RESOLUCIÓN 3D" elegida en Opciones.
+## Cada cambio de resolución rehace los búferes de render (un tirón de unos 40 ms): se decide por la
+## mediana de cada ventana, en pasos del 10 %; baja en cuanto hace falta y solo sube tras varias
+## ventanas holgadas seguidas, para que no oscile.
+const DYN_HIGH_MS := 15.6     # coste medio por encima del cual baja (el fotograma real ≈ coste)
+const DYN_LOW_MS := 12.0      # y por debajo del cual puede volver a subir
+const DYN_MIN := 0.6
+const DYN_STEP := 0.1
+const DYN_WINDOW := 30        # fotogramas por decisión
+const DYN_CALM_WINDOWS := 20  # ventanas holgadas seguidas para subir un paso (~10 s)
+var dyn_scale := 1.0
+var _dyn_costs := PackedFloat32Array()
+var _dyn_calm := 0
+var dyn_hold := 120           # fotogramas sin decidir (al empezar un nivel se compilan sombreadores)
+var _dyn_sum := 0.0           # para el informe de --fps
+
+func _apply_scale() -> void:
+	var vp := get_viewport()
+	vp.scaling_3d_scale = minf(clampf(float(settings.res3d), 0.5, 1.0), dyn_scale)
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if vp.scaling_3d_scale < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
+
+func _dyn_res(script_ms: float) -> void:
+	if not settings.dynres: return
+	if dyn_hold > 0:
+		dyn_hold -= 1; return
+	var vp := get_viewport().get_viewport_rid()
+	_dyn_costs.append(script_ms + RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.viewport_get_measured_render_time_gpu(vp))
+	if _dyn_costs.size() < DYN_WINDOW: return
+	_dyn_costs.sort()
+	var cost := _dyn_costs[_dyn_costs.size() / 2]     # mediana: un tirón suelto no cambia la resolución
+	_dyn_costs.clear()
+	var before := dyn_scale
+	if cost > DYN_HIGH_MS:
+		dyn_scale = maxf(DYN_MIN, dyn_scale - DYN_STEP); _dyn_calm = 0
+	elif cost < DYN_LOW_MS:
+		_dyn_calm += 1
+		if _dyn_calm >= DYN_CALM_WINDOWS: dyn_scale = minf(1.0, dyn_scale + DYN_STEP); _dyn_calm = 0
+	else:
+		_dyn_calm = 0
+	if dyn_scale != before:
+		_apply_scale()
+		dyn_hold = 10       # el fotograma del cambio y los siguientes no son representativos
+
 func _process(dt: float) -> void:
+	var t_frame := Time.get_ticks_usec()
 	if melt.visible: _update_melt(dt)
 	if game == null:
 		if test.has("shot") and not test.has("autostart"):
@@ -432,6 +545,9 @@ func _process(dt: float) -> void:
 				get_viewport().get_texture().get_image().save_png(test.shot); get_tree().quit()
 		return
 	if test.has("shot"): _test_step()
+	if test.has("fps"):
+		_fps_sample(dt)
+		_script_t0 = Time.get_ticks_usec()
 	if state == "play" or state == "dead":
 		_apply_look(dt)
 		acc += dt
@@ -458,6 +574,10 @@ func _process(dt: float) -> void:
 	weapon.update_view(light, dt, Time.get_ticks_msec() / 1000.0)
 	hud.update_hud(dt)
 	post.material.set_shader_parameter("time", fmod(Time.get_ticks_msec() / 1000.0, 100.0))
+	if _script_t0 > 0 and fps_times.size() > 0:
+		fps_script += Time.get_ticks_usec() - _script_t0
+		_dyn_sum += get_viewport().scaling_3d_scale
+	_dyn_res((Time.get_ticks_usec() - t_frame) / 1000.0)
 
 func _apply_look(_dt: float) -> void:
 	var p := game.player
@@ -495,7 +615,7 @@ func _handle_events() -> void:
 			"death":
 				if e.mo == p.mo:
 					state = "dead"
-					hud.show_center("HAS MUERTO\n\nPulsa USAR para reintentar")
+					hud.show_screen("HAS MUERTO", "", [], "Pulsa USAR para reintentar  ·  Esc para el menú")
 			"reborn": _start_level(map_name, false)
 			"tex", "flat": world.rebuild()
 			"exit": _intermission()
@@ -517,11 +637,11 @@ func _intermission() -> void:
 	_inter_show()
 
 func _inter_show() -> void:
-	var par := ""
-	if PARS.has(map_name): par = "    PAR %d:%02d" % [PARS[map_name] / 60, PARS[map_name] % 60]
 	var t: int = inter.t
-	var hint := "Pulsa USAR para continuar" if inter.stage >= 4 else ""
-	hud.show_center("%s  COMPLETADO\n\nENEMIGOS  %d%%\nOBJETOS  %d%%\nSECRETOS  %d%%\nTIEMPO  %d:%02d%s\n\n%s" % [map_name, inter.k, inter.i, inter.s, t / 60, t % 60, par, hint])
+	var nm: String = level.title if map_name == "FOBOS1" else "%s: %s" % [map_name, MAP_NAMES.get(map_name, map_name)]
+	var rows := [["ENEMIGOS", "%d %%" % inter.k], ["OBJETOS", "%d %%" % inter.i], ["SECRETOS", "%d %%" % inter.s], ["TIEMPO", "%d:%02d" % [t / 60, t % 60]]]
+	if PARS.has(map_name): rows.append(["PAR", "%d:%02d" % [PARS[map_name] / 60, PARS[map_name] % 60]])
+	hud.show_screen(nm.to_upper(), "COMPLETADO", rows, "Pulsa USAR para continuar" if inter.stage >= 4 else "")
 
 func _ui_sound(sfx: String) -> void:
 	sounds.play_event({"sfx": sfx, "origin": null}, 0.0)
@@ -553,15 +673,17 @@ func _inter_press() -> void:
 		return
 	_after_intermission()
 
+## El juego termina al completar el primer nivel (el Hangar de Fobos o E1M1): pantalla final y menú.
 func _after_intermission() -> void:
-	if wad != null and map_name != "FOBOS1":
-		var names := wad.map_names()
-		var next := _next_map(map_name, game.exited.get("secret", false) if game.exited else false)
-		if names.has(next):
-			_start_level(next, true); return
 	hud.show_center("")
+	var p := game.player
+	var t: int = game.leveltime / 35
+	var where: String = level.title if map_name == "FOBOS1" else "%s: %s" % [map_name, MAP_NAMES.get(map_name, map_name)]
+	var txt := "Has limpiado %s en %d:%02d,\ncon %d de %d enemigos abatidos y %d de %d secretos.\n\nEl resto de la base de Fobos sigue a oscuras.\nGracias por jugar." % [
+		where, t / 60, t % 60, p.killcount, game.totalkills, p.secretcount, game.totalsecret]
 	_start_attract()
-	_status("Fin de la demo de Fobos. ¡Gracias por jugar!")
+	menu.end_text = txt
+	menu.open("end")
 
 static func _next_map(n: String, secret: bool) -> String:
 	if n.begins_with("MAP"):
@@ -583,134 +705,90 @@ func _pause(on: bool) -> void:
 	_show_menu(on)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
 
-func _show_menu(on: bool) -> void:
+func _show_menu(on: bool, page := "main") -> void:
 	menu.visible = on
 	hud.visible = game != null and state != "menu"
 	weapon.visible = hud.visible
 	if post: post.visible = game != null
-	if on: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	resume_btn.visible = state == "pause"
+	if on:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		menu.in_game = state == "pause"
+		_refresh_menu_wad()
+		menu.open(page)
 
 func _status(t: String) -> void:
-	if status_l: status_l.text = t
+	if menu: menu.set_status(t)
 	print("[Fobos] ", t)
 
-func _btn(parent: Node, text: String, cb: Callable) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.custom_minimum_size = Vector2(360, 44)
-	b.add_theme_font_size_override("font_size", 18)
-	b.pressed.connect(cb)
-	parent.add_child(b)
-	return b
-
+## Menú al estilo de DOOM (src/ui/main_menu.gd); aquí solo se atienden sus peticiones.
 func _build_menu() -> void:
-	menu = Control.new()
-	menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	menu = MainMenu.new()
+	menu.settings = settings
+	menu.version = VERSION
+	menu.ui_sound = func(n: String) -> void: _ui_sound(n)
 	ui.add_child(menu)
-	var bg := ColorRect.new()
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.03, 0.01, 0.01, 0.6)     # velo sobre el Hangar en 3D
-	menu.add_child(bg)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	menu.add_child(center)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	center.add_child(v)
-	var title := Label.new()
-	title.text = "PROYECTO FOBOS"
-	title.add_theme_font_size_override("font_size", 64)
-	title.add_theme_color_override("font_color", Color(0.95, 0.25, 0.1))
-	title.add_theme_color_override("font_outline_color", Color(0.2, 0.02, 0.0))
-	title.add_theme_constant_override("outline_size", 12)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(title)
-	var sub := Label.new()
-	sub.text = "DOOM en 3D sobre Godot · motor GPL basado en el código de id Software · v" + VERSION
-	sub.add_theme_color_override("font_color", Color(0.85, 0.75, 0.7))
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(sub)
-	var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 16); v.add_child(gap)
-	resume_btn = _btn(v, "Continuar", func(): _pause(false))
-	_btn(v, "Jugar: Hangar de Fobos (nivel incluido)", func(): carry = null; _start_level("FOBOS1", false))
-	var hb := HBoxContainer.new(); v.add_child(hb)
-	map_select = OptionButton.new(); map_select.custom_minimum_size = Vector2(170, 44); hb.add_child(map_select)
-	var play_wad := Button.new(); play_wad.text = "Jugar mapa del WAD"; play_wad.custom_minimum_size = Vector2(186, 44)
-	play_wad.pressed.connect(func():
-		if wad == null or map_select.item_count == 0: _status("Primero carga un WAD (doom1.wad, doom.wad o freedoom1.wad)."); return
-		carry = null; _start_level(map_select.get_item_text(map_select.selected), false))
-	hb.add_child(play_wad)
-	_btn(v, "Cargar WAD…", _open_wad_dialog)
-	var sk := OptionButton.new(); sk.custom_minimum_size = Vector2(360, 40)
-	for i in SKILLS.size(): sk.add_item("Dificultad: " + SKILLS[i], i)
-	sk.selected = skill
-	sk.item_selected.connect(func(i): skill = i)
-	v.add_child(sk)
-	_option_row(v)
-	_btn(v, "Salir", func(): get_tree().quit())
-	status_l = Label.new()
-	status_l.add_theme_color_override("font_color", Color(1, 0.85, 0.4))
-	status_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status_l.autowrap_mode = TextServer.AUTOWRAP_WORD
-	status_l.custom_minimum_size = Vector2(520, 0)
-	v.add_child(status_l)
-	var help := Label.new()
-	help.text = "WASD moverse · ratón mirar · clic/Ctrl disparar · E/Espacio/clic derecho usar · 1-7 armas · rueda cambiar · Shift andar\nTab automapa · Intro repetir mensaje · F11 pantalla completa · Esc pausa\nMods cargados: %s" % (", ".join(mod_log) if mod_log.size() else "ninguno (ver carpeta mods/)")
-	help.add_theme_font_size_override("font_size", 13)
-	help.add_theme_color_override("font_color", Color(0.7, 0.65, 0.6))
-	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(help)
+	menu.action.connect(_on_menu_action)
 	file_dialog = FileDialog.new()
 	file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	file_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	file_dialog.filters = PackedStringArray(["*.wad, *.WAD ; WAD de DOOM"])
 	file_dialog.use_native_dialog = true
-	file_dialog.file_selected.connect(func(p): _load_wad_file(p))
+	file_dialog.file_selected.connect(func(p): _load_wad_file(p); menu.open("level"))
 	menu.add_child(file_dialog)
 
-func _option_row(v: VBoxContainer) -> void:
-	var g := GridContainer.new(); g.columns = 2
-	g.add_theme_constant_override("h_separation", 12)
-	v.add_child(g)
-	var add_slider := func(label: String, key: String, mn: float, mx: float, step: float):
-		var l := Label.new(); l.text = label; g.add_child(l)
-		var s := HSlider.new(); s.min_value = mn; s.max_value = mx; s.step = step; s.value = settings[key]
-		s.custom_minimum_size = Vector2(220, 24)
-		s.value_changed.connect(func(val): settings[key] = val; _save_settings(); _apply_settings())
-		g.add_child(s)
-	var add_check := func(label: String, key: String):
-		var c := CheckBox.new(); c.text = label; c.button_pressed = settings[key]
-		c.toggled.connect(func(on): settings[key] = on; _save_settings(); _apply_settings())
-		g.add_child(c)
-	add_slider.call("Sensibilidad", "sens", 0.2, 3.0, 0.05)
-	add_slider.call("Campo de visión", "fov", 70, 110, 1)
-	add_slider.call("Volumen de efectos", "volume", 0.0, 1.0, 0.05)
-	add_slider.call("Volumen de música", "music", 0.0, 1.0, 0.05)
-	add_check.call("Mirar arriba/abajo", "freelook")
-	add_check.call("Invertir eje Y", "invert")
-	add_check.call("Autoapuntado vertical (DOOM)", "autoaim")
-	add_check.call("Brillo (bloom)", "glow")
-	add_check.call("Pantalla completa", "fullscreen")
-	add_check.call("Automapa superpuesto", "map_overlay")
+func _on_menu_action(what: String, arg: Variant) -> void:
+	match what:
+		"resume": _pause(false)
+		"new_game":
+			skill = int(arg.skill)
+			carry = null
+			_start_level(String(arg.map), false)
+		"load_wad": _open_wad_dialog()
+		"abandon":
+			hud.show_center("")
+			_start_attract()
+		"settings":
+			_save_settings(); _apply_settings()
+		"quit": get_tree().quit()
+
+func _refresh_menu_wad() -> void:
+	menu.e1m1_available = wad != null and wad.get_map("E1M1") != null
+	menu.wad_name = wad_file
 
 func _apply_settings() -> void:
 	world_env.environment.glow_enabled = settings.glow
+	world_env.environment.ssao_enabled = settings.ssao
+	# resolución 3D por debajo de la nativa, reescalada con FSR (el HUD y los menús siguen nítidos)
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), settings.dynres or test.has("fps"))
+	if not settings.dynres: dyn_scale = 1.0
+	_apply_scale()
 	if game: game.player.autoaim = settings.autoaim
 	sounds.volume_db = linear_to_db(maxf(settings.volume, 0.001))
 	sounds.set_music_volume(settings.music)
 	automap.overlay = settings.map_overlay
 	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if settings.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
-	if DisplayServer.window_get_mode() != want and DisplayServer.get_name() != "headless":
-		DisplayServer.window_set_mode(want)
+	if DisplayServer.get_name() != "headless":
+		if DisplayServer.window_get_mode() != want: DisplayServer.window_set_mode(want)
+		# el tamaño solo se impone al elegirlo (o al volver a ventana): si el jugador estira la ventana, se respeta
+		var win_key := "%s|%s" % [settings.fullscreen, settings.winsize]
+		if not settings.fullscreen and win_key != _applied_win: _apply_window_size()
+		_applied_win = win_key
+
+var _applied_win := ""
+## Tamaño de la ventana en modo ventana ("1600x900"), sin pasar del área útil de la pantalla y centrada.
+func _apply_window_size() -> void:
+	var wh: PackedStringArray = str(settings.winsize).split("x")
+	if wh.size() != 2: return
+	var scr := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+	var sz := Vector2i(mini(int(wh[0]), scr.size.x), mini(int(wh[1]), scr.size.y - 40))
+	DisplayServer.window_set_size(sz)
+	DisplayServer.window_set_position(scr.position + (scr.size - sz) / 2)
 
 func _open_wad_dialog() -> void:
 	file_dialog.popup_centered_ratio(0.7)
 
 func _fill_maps() -> void:
-	if map_select == null or wad == null: return
-	map_select.clear()
-	for n in wad.map_names(): map_select.add_item(n)
+	if menu: _refresh_menu_wad()
 
 func _save_settings() -> void:
 	var f := FileAccess.open("user://ajustes.json", FileAccess.WRITE)

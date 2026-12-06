@@ -13,6 +13,8 @@
 | ![Menú principal sobre el Hangar de Fobos](docs/capturas/menu.jpg) | ![Ametralladora contra zombis e imps bajo el cielo de Fobos](docs/capturas/combate.jpg) | ![Sala con suelo de residuos, barril y escopeta](docs/capturas/residuos.jpg) |
 | **Lanzacohetes en el hangar** | **Objetos en 3D** | **Automapa** |
 | ![Lanzacohetes en primera persona y armadura flotando](docs/capturas/lanzacohetes.jpg) | ![Mochila, armadura, cristal, megaesfera, botiquín, plasma, traje y lanzacohetes](docs/capturas/objetos.jpg) | ![Automapa del Hangar de Fobos](docs/capturas/automapa.jpg) |
+| **Opciones** | **Has muerto** | |
+| ![Menú de opciones con barras de ajuste](docs/capturas/opciones.jpg) | ![Pantalla de muerte](docs/capturas/muerte.jpg) | |
 
 ## El juego
 
@@ -22,14 +24,16 @@
 - **Música:** tema original *Hangar de Fobos* y, con un WAD, su música MUS tocada por el sintetizador del juego.
 - **HUD moderno** con el retrato del marine que reacciona como en DOOM, automapa, fundido en columnas al entrar en un nivel e intermisión con estadísticas.
 - **5 dificultades** de DOOM y mando compatible.
+- **Un nivel completo por partida:** el Hangar de Fobos o, con tu `doom1.wad`, el E1M1 original. Al terminarlo, estadísticas y "¡NIVEL SUPERADO!".
+- **Menús al estilo del DOOM original:** Nueva partida → ¿qué nivel? → dificultad, Opciones con barras, Cómo se juega, Créditos y Salir con confirmación.
 
 ---
 
 ## Jugar (Windows)
 
 1. Descarga `ProyectoFobos-windows.zip` de la página de [Releases](https://github.com/juandp1403-dotcom/Proyecto-Fobos/releases) y descomprímelo. (El `.exe` pesa más de 100 MB, el límite de GitHub para un archivo del repositorio, por eso va en Releases y no en el código.)
-2. Doble clic en **`ProyectoFobos.exe`** → *Jugar: Hangar de Fobos*.
-3. Para jugar DOOM: copia tu WAD a la carpeta `wads/`, junto al `.exe` (o usa *Cargar WAD…* en el menú), elige el mapa (p. ej. `E1M1`) y pulsa *Jugar mapa del WAD*.
+2. Doble clic en **`ProyectoFobos.exe`** → *Nueva partida* → *Hangar de Fobos* → dificultad. El `.exe` funciona solo: no necesita ningún otro archivo.
+3. Para jugar el **E1M1 de DOOM**: pon `doom1.wad` (el shareware es de libre distribución) o `doom.wad` **junto al `.exe`** (o en una carpeta `wads/` a su lado, o elígelo con *Buscar WAD…*). Aparecerá *E1M1: Hangar* en *Nueva partida*.
 
 | Acción | Teclado y ratón | Mando |
 |---|---|---|
@@ -44,7 +48,7 @@
 | Repetir el último mensaje | Intro | — |
 | Pantalla completa | F11 o Alt+Intro | — |
 
-En el menú: dificultad (las 5 de DOOM), sensibilidad, campo de visión, volumen de efectos y de música, mirar arriba/abajo (desactivado por defecto), invertir Y, autoapuntado vertical clásico, bloom, pantalla completa y automapa superpuesto.
+En *Opciones*: sensibilidad, campo de visión, volumen de efectos y de música, mirar arriba/abajo (desactivado por defecto), invertir Y, autoapuntado vertical clásico, bloom, pantalla (completa o ventana) y tamaño de ventana, automapa superpuesto, oclusión ambiental, resolución dinámica (mantiene los 60 FPS bajando la resolución 3D en las zonas más cargadas) y resolución 3D.
 
 El `.exe` lleva el juego y el motor dentro: no hace falta instalar Godot ni nada más.
 
