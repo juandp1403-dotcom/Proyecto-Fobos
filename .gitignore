@@ -1,0 +1,32 @@
+.godot/
+build/
+*.tmp
+wads/*.wad
+wads/*.WAD
+*.pck
+*.zip
+__pycache__/
+*.pyc
+
+# Claude Code (local)
+.claude/settings.local.json
+.claude/agent-memory/
+.claude/worktrees/
+CLAUDE.local.md
+project.local.yaml
+production/session-logs/
+production/session-state/
+.scratch/
+docs/consistency-failures.md
+
+# Herramientas locales de Claude Code Game Studios (como en Dino-dots: no se suben)
+.claude/
+CLAUDE.md
+design/CLAUDE.md
+docs/CLAUDE.md
+src/CLAUDE.md
+.worktreeinclude
+project.yaml
+design/registry/
+docs/registry/
+docs/architecture/

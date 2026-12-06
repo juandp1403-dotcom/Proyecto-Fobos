@@ -1,0 +1,10 @@
+{
+  "_comentario": "Mod de ejemplo: copia esta carpeta a mods/ejemplo para activarlo. Zombis más duros y un Imp nuevo (doomednum 30001) para tus PWADs.",
+  "things": {
+    "MT_POSSESSED": { "spawnhealth": 40 },
+    "MT_TROOP": { "speed": 10 }
+  },
+  "new_things": {
+    "MT_IMP_ALFA": { "copy_from": "MT_TROOP", "doomednum": 30001, "spawnhealth": 150, "painchance": 100 }
+  }
+}

@@ -1,0 +1,26 @@
+; Proyecto Fobos — port de DOOM (linuxdoom-1.10, GPL-2.0) a Godot 4.6+
+config_version=5
+
+[application]
+config/name="Proyecto Fobos"
+config/description="Port de DOOM en 3D moderno con Godot. Motor GPL-2.0; los datos de DOOM se cargan de tu WAD."
+config/version="0.2.0"
+run/main_scene="res://src/main.tscn"
+config/features=PackedStringArray("4.6", "Forward Plus")
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="disabled"
+window/vsync/vsync_mode=1
+
+[editor_plugins]
+enabled=PackedStringArray()
+
+[physics]
+common/physics_ticks_per_second=35
+
+[rendering]
+anti_aliasing/quality/msaa_3d=1
+textures/default_filters/anisotropic_filtering_level=3
+environment/defaults/default_clear_color=Color(0, 0, 0, 1)

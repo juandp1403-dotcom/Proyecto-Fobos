@@ -1,0 +1,128 @@
+{
+ "FBWALL1": {
+  "w": 128,
+  "h": 128,
+  "emission": false,
+  "kind": "wall"
+ },
+ "FBWALL2": {
+  "w": 128,
+  "h": 128,
+  "emission": true,
+  "kind": "wall"
+ },
+ "FBSECR": {
+  "w": 128,
+  "h": 128,
+  "emission": true,
+  "kind": "wall"
+ },
+ "FBDOOR": {
+  "w": 128,
+  "h": 128,
+  "emission": true,
+  "kind": "wall"
+ },
+ "FBTRAK": {
+  "w": 32,
+  "h": 128,
+  "emission": false,
+  "kind": "wall"
+ },
+ "FBCOMP": {
+  "w": 128,
+  "h": 128,
+  "emission": true,
+  "kind": "wall"
+ },
+ "FBROCK": {
+  "w": 128,
+  "h": 128,
+  "emission": false,
+  "kind": "wall"
+ },
+ "FBSTEP": {
+  "w": 128,
+  "h": 32,
+  "emission": false,
+  "kind": "wall"
+ },
+ "FBLIFT": {
+  "w": 128,
+  "h": 128,
+  "emission": false,
+  "kind": "wall"
+ },
+ "FBPIPE": {
+  "w": 128,
+  "h": 128,
+  "emission": false,
+  "kind": "wall"
+ },
+ "SW1EXIT": {
+  "w": 64,
+  "h": 128,
+  "emission": true,
+  "kind": "wall"
+ },
+ "SW2EXIT": {
+  "w": 64,
+  "h": 128,
+  "emission": true,
+  "kind": "wall"
+ },
+ "FBFLOOR": {
+  "w": 64,
+  "h": 64,
+  "emission": false,
+  "kind": "flat"
+ },
+ "FBGRATE": {
+  "w": 64,
+  "h": 64,
+  "emission": false,
+  "kind": "flat"
+ },
+ "FBPLAT": {
+  "w": 64,
+  "h": 64,
+  "emission": false,
+  "kind": "flat"
+ },
+ "FBLIFTF": {
+  "w": 64,
+  "h": 64,
+  "emission": false,
+  "kind": "flat"
+ },
+ "FBDIRT": {
+  "w": 64,
+  "h": 64,
+  "emission": false,
+  "kind": "flat"
+ },
+ "FBCEIL": {
+  "w": 64,
+  "h": 64,
+  "emission": true,
+  "kind": "flat"
+ },
+ "FBCEIL2": {
+  "w": 64,
+  "h": 64,
+  "emission": true,
+  "kind": "flat"
+ },
+ "NUKAGE1": {
+  "w": 64,
+  "h": 64,
+  "emission": true,
+  "kind": "flat"
+ },
+ "SKY1": {
+  "w": 256,
+  "h": 128,
+  "emission": false,
+  "kind": "sky"
+ }
+}
