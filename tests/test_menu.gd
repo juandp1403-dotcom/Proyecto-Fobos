@@ -45,7 +45,11 @@ func _run() -> void:
 	var before: float = m.settings.sens
 	_key(m, KEY_RIGHT)
 	_check(m.settings.sens > before and got[0][0] == "settings", "→ sube la sensibilidad y avisa del cambio")
-	for _i in 8: _key(m, KEY_DOWN)   # PANTALLA COMPLETA es la 9.ª fila
+	for _i in 5: _key(m, KEY_DOWN)   # CORRER SIEMPRE es la 6.ª fila (v0.5.1, comodidad)
+	_check(m.items[m.sel].text == "CORRER SIEMPRE" and m.list.get_child(m.sel).get_node("value").text == "NO", "CORRER SIEMPRE viene en NO (Shift corre)")
+	_key(m, KEY_ENTER)
+	_check(m.settings.always_run == true, "Intro activa CORRER SIEMPRE")
+	for _i in 5: _key(m, KEY_DOWN)   # PANTALLA es la 11.ª fila
 	var fs: bool = m.settings.fullscreen
 	_key(m, KEY_ENTER)
 	_check(m.settings.fullscreen != fs, "Intro cambia PANTALLA entre COMPLETA y VENTANA")
@@ -67,7 +71,7 @@ func _run() -> void:
 func _menu(wad: bool, pause: bool) -> MainMenu:
 	var m := MainMenu.new()
 	m.settings = {"sens": 1.0, "fov": 90.0, "volume": 0.8, "music": 0.7, "freelook": true, "invert": false,
-		"autoaim": true, "glow": true, "fullscreen": false, "map_overlay": false, "winsize": "1280x720"}
+		"autoaim": true, "glow": true, "fullscreen": false, "map_overlay": false, "winsize": "1280x720", "bob": 0.25, "always_run": false}
 	m.e1m1_available = wad
 	if wad: m.more_maps = [{"map": "E1M2", "title": "E1M2: CENTRO DE COMUNICACIONES"}, {"map": "E1M3", "title": "E1M3: ELIMINACIÓN DE RESIDUOS"}]
 	m.wad_name = "doom1.wad"

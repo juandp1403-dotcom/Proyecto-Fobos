@@ -12,6 +12,8 @@ var current := -1
 var flash_light: OmniLight3D
 var recoil := 0.0
 var spin := 0.0
+## Escala del balanceo del arma al andar (1 = el de DOOM). La fija main.gd desde la opción "Balanceo al andar".
+var bob_scale := 1.0
 var glb_models := {}
 var player: DoomPlayer
 ## Parte de la pantalla (x0, y0, x1, y1; 0..1, y hacia abajo) en la que se dibuja el arma. Las armas
@@ -90,6 +92,9 @@ func update_view(light: float, dt: float, t: float) -> void:
 	m.visible = true
 	var sy: float = p.psp[0].sy
 	var sx: float = p.psp[0].sx
+	# balanceo al andar atenuado (opción de comodidad); al bajar/subir el arma sy pasa de bob y no se toca
+	sx = 1.0 + (sx - 1.0) * bob_scale
+	if sy - 32.0 <= p.bob + 0.01: sy = 32.0 + (sy - 32.0) * bob_scale
 	var spr_frame: int = Defs.STATES[p.psp[0].state][1]
 	var lower := (sy - 32.0) / 96.0
 	recoil = move_toward(recoil, 0.0, dt * 6.0)

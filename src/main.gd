@@ -3,7 +3,7 @@
 extends Node
 
 const S := 1.0 / 32.0
-const VERSION := "0.5.0"
+const VERSION := "0.5.1"
 const SKILLS := ["Soy demasiado joven para morir", "Hey, no tan fuerte", "Hazme daño en abundancia", "Ultraviolencia", "Pesadilla"]
 const PARS := {"E1M1": 30, "E1M2": 75, "E1M3": 120, "E1M4": 90, "E1M5": 165, "E1M6": 180, "E1M7": 180, "E1M8": 30, "E1M9": 165,
 	"E2M1": 90, "E2M2": 90, "E2M3": 90, "E2M4": 120, "E2M5": 90, "E2M6": 360, "E2M7": 240, "E2M8": 30, "E2M9": 170,
@@ -43,9 +43,10 @@ var mouse_dx := 0.0
 var mouse_dy := 0.0
 var settings := {"sens": 1.0, "invert": false, "autoaim": true, "fov": 90.0, "glow": true, "volume": 0.8, "music": 0.7,
 	"freelook": true, "fullscreen": false, "map_overlay": false, "ssao": false, "res3d": 1.0, "dynres": true, "winsize": "1280x720",
-	"cfgver": SETTINGS_VERSION}   # mirar arriba/abajo y autoapuntado vertical activados por defecto (renderer.md, v0.4.1)
+	"bob": 0.25, "always_run": false,
+	"cfgver": SETTINGS_VERSION}   # comodidad (v0.5.1): balanceo de cámara al 25 % y andar por defecto (Shift corre)   # mirar arriba/abajo y autoapuntado vertical activados por defecto (renderer.md, v0.4.1)
 ## Versión de los ajustes guardados: al subirla, _load_settings() reaplica los valores por defecto que cambiaron.
-const SETTINGS_VERSION := 2
+const SETTINGS_VERSION := 3
 var carry = null
 
 var world_env: WorldEnvironment
@@ -173,7 +174,8 @@ func _cycle_weapon(d: int) -> void:
 
 func _build_cmd() -> Dictionary:
 	var p := game.player
-	var run := not Input.is_action_pressed("walk")
+	# Shift invierte el modo: corre si se anda por defecto, anda si se corre siempre
+	var run: bool = bool(settings.always_run) != Input.is_action_pressed("walk")
 	var fm := 0; var sm := 0
 	var fwd := Input.get_action_strength("forward") - Input.get_action_strength("back")
 	var panning := automap.is_panning()     # con el automapa sin seguir, las flechas mueven el mapa
@@ -401,7 +403,9 @@ func _load_level(name: String, keep: bool) -> void:
 	hud.reset_face()
 	hud.show_center("")
 	var title := "%s — %s" % [name, level.title if name == "FOBOS1" else _map_title(name)]
-	hud.show_message(title)
+	hud.show_message(title + "
+Objetivo: la SALIDA. Está marcada en el automapa (Tab).")
+	hud.msg_time = 7.0
 	automap.setup(game, title)
 	automap.active = false; automap.visible = false
 	acc = 0.0
@@ -626,6 +630,8 @@ func _update_camera(alpha: float) -> void:
 	var mo := game.player.mo
 	var x := lerpf(mo.px, mo.x, alpha); var y := lerpf(mo.py, mo.y, alpha)
 	var vz := lerpf(game.player.pviewz, game.player.viewz, alpha)
+	# balanceo al andar atenuado según la opción de comodidad (1 = el de DOOM)
+	vz -= (1.0 - float(settings.bob)) * lerpf(game.player.pviewbob, game.player.viewbob, alpha)
 	cam.position = Vector3(x * S, vz * S, -y * S)
 	cam.rotation = Vector3(game.player.pitch, mo.angle - PI / 2, 0)
 	cam.fov = settings.fov * 0.82
@@ -852,6 +858,7 @@ func _apply_settings() -> void:
 	if not settings.dynres: dyn_scale = 1.0
 	_apply_scale()
 	if game: game.player.autoaim = settings.autoaim
+	weapon.bob_scale = 0.4 + 0.6 * float(settings.bob)
 	sounds.volume_db = linear_to_db(maxf(settings.volume, 0.001))
 	sounds.set_music_volume(settings.music)
 	automap.overlay = settings.map_overlay
@@ -891,4 +898,6 @@ func _load_settings() -> void:
 				if settings.has(k): settings[k] = j[k]
 			if int(j.get("cfgver", 1)) < 2:   # antes de la v0.4.1 venían desactivados y había enemigos imposibles de alcanzar
 				settings.freelook = true; settings.autoaim = true
+			if int(j.get("cfgver", 1)) < 3:   # v0.5.1: correr siempre y el balanceo completo de DOOM mareaban en 3D
+				settings.bob = 0.25; settings.always_run = false
 			settings.cfgver = SETTINGS_VERSION

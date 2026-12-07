@@ -124,13 +124,17 @@ func _build_blockmap() -> void:
 	bmh = int(ceil((maxy - bmoy) / 128.0)) + 1
 	blocks.resize(bmw * bmh)
 	for i in blocks.size(): blocks[i] = []
+	# Cada línea va en todos los bloques que toca, bordes incluidos: una línea justo sobre el borde
+	# entre dos bloques (x o y múltiplo de 128 desde el origen) debe estar en los dos. Antes no entraba
+	# en ninguno y se podía atravesar (pasaba en E1M2 y E1M3 de Freedoom).
+	const M := 0.5
 	for ln in lines:
-		var x0 := int(floor((ln.bbox[0] - bmox) / 128.0)); var x1 := int(floor((ln.bbox[2] - bmox) / 128.0))
-		var y0 := int(floor((ln.bbox[1] - bmoy) / 128.0)); var y1 := int(floor((ln.bbox[3] - bmoy) / 128.0))
+		var x0 := maxi(0, int(floor((ln.bbox[0] - M - bmox) / 128.0))); var x1 := mini(bmw - 1, int(floor((ln.bbox[2] + M - bmox) / 128.0)))
+		var y0 := maxi(0, int(floor((ln.bbox[1] - M - bmoy) / 128.0))); var y1 := mini(bmh - 1, int(floor((ln.bbox[3] + M - bmoy) / 128.0)))
 		for by in range(y0, y1 + 1):
 			for bx in range(x0, x1 + 1):
 				var cx := bmox + bx * 128.0; var cy := bmoy + by * 128.0
-				if box_on_line_side([cx, cy, cx + 128.0, cy + 128.0], ln) == -1: blocks[by * bmw + bx].append(ln)
+				if box_on_line_side([cx - M, cy - M, cx + 128.0 + M, cy + 128.0 + M], ln) == -1: blocks[by * bmw + bx].append(ln)
 
 ## Recorre las líneas candidatas de una caja [x0,y0,x1,y1]. Si cb devuelve false, se detiene.
 func lines_in_box(box: Array, cb: Callable) -> bool:

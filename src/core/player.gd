@@ -38,6 +38,9 @@ var pviewz := 0.0
 var viewheight := VIEWHEIGHT
 var deltaviewheight := 0.0
 var bob := 0.0
+## Parte de viewz que es balanceo al andar (P_CalcHeight). La vista la puede atenuar (opción de comodidad).
+var viewbob := 0.0
+var pviewbob := 0.0
 var powers := {"invul": 0, "strength": 0, "invis": 0, "ironfeet": 0, "allmap": 0, "infrared": 0}
 var playerstate := "live"
 var attacker = null
@@ -179,8 +182,10 @@ func calc_height() -> void:
 	bob = minf((mo.momx * mo.momx + mo.momy * mo.momy) / 4.0, MAXBOB)
 	if mo.z > mo.floorz:
 		viewz = minf(mo.z + viewheight, mo.ceilingz - 4)
+		viewbob = 0.0
 		return
 	var b := bob / 2.0 * sin(g.leveltime * TAU / 20.0)
+	viewbob = b
 	if playerstate == "live":
 		viewheight += deltaviewheight
 		if viewheight > VIEWHEIGHT:

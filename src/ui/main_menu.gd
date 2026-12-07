@@ -185,6 +185,8 @@ func _build_page() -> void:
 			items.append({"text": "CAMPO DE VISIÓN", "kind": "slider", "key": "fov", "min": 70.0, "max": 110.0, "step": 2.0})
 			items.append({"text": "VOLUMEN DE EFECTOS", "kind": "slider", "key": "volume", "min": 0.0, "max": 1.0, "step": 0.05})
 			items.append({"text": "VOLUMEN DE MÚSICA", "kind": "slider", "key": "music", "min": 0.0, "max": 1.0, "step": 0.05})
+			items.append({"text": "BALANCEO AL ANDAR", "kind": "slider", "key": "bob", "min": 0.0, "max": 1.0, "step": 0.05})
+			items.append({"text": "CORRER SIEMPRE", "kind": "toggle", "key": "always_run"})
 			items.append({"text": "MIRAR ARRIBA/ABAJO", "kind": "toggle", "key": "freelook"})
 			items.append({"text": "INVERTIR EJE Y", "kind": "toggle", "key": "invert"})
 			items.append({"text": "AUTOAPUNTADO VERTICAL", "kind": "toggle", "key": "autoaim"})
@@ -202,7 +204,7 @@ func _build_page() -> void:
 			rows = [["MOVERSE", "W A S D  ·  flechas"], ["MIRAR", "ratón  (← → para girar)"], ["DISPARAR", "clic izquierdo  ·  Ctrl"],
 				["SALTAR", "Espacio"], ["USAR", "E  ·  clic derecho  (puertas e interruptores)"],
 				["ARMAS", "1 – 7  ·  rueda del ratón  (la escopeta la sueltan los sargentos)"],
-				["ANDAR", "Shift  (en vez de correr)"], ["AUTOMAPA", "Tab   (+ − zoom · F seguir · G rejilla)"],
+				["CORRER", "Shift  (o «Correr siempre» en Opciones; entonces Shift anda)"], ["AUTOMAPA", "Tab   (+ − zoom · F seguir · G rejilla)"],
 				["REPETIR MENSAJE", "Intro"], ["PANTALLA COMPLETA", "F11  ·  Alt + Intro"], ["MENÚ", "Esc"],
 				["MANDO", "sticks moverse y mirar · RB disparar · A saltar · X usar · Start menú"]]
 			items.append({"text": "VOLVER", "do": func(): back()})
@@ -216,7 +218,7 @@ func _build_page() -> void:
 				"este es un proyecto de fans sin relación con id Software, ZeniMax ni Microsoft.",
 				"",
 				"Nivel, texturas, modelos 3D, sonidos y música del Hangar de Fobos: originales.",
-				"E1M1 incluido: Freedoom Phase 1 (© colaboradores de Freedoom, licencia BSD).",
+				"E1M1, E1M2 y E1M3 incluidos: Freedoom Phase 1 (© colaboradores de Freedoom, licencia BSD).",
 				"Los WAD de id Software no van incluidos: el juego lee el tuyo si lo pones.",
 				"Motor: Godot Engine (licencia MIT).",
 				"",

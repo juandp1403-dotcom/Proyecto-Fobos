@@ -179,6 +179,7 @@ func _draw() -> void:
 			if col.a == 0.0: continue
 		draw_line(_to_screen(ln.a), _to_screen(ln.b), col, w, true)
 	if cheat == 2: _draw_things()
+	_draw_exits()
 	_draw_keys()
 	_draw_player()
 	for i in marks.size():
@@ -241,6 +242,21 @@ func _draw_keys() -> void:
 		draw_colored_polygon(PackedVector2Array([s + Vector2(0, -r), s + Vector2(r, 0), s + Vector2(0, r), s + Vector2(-r, 0)]), c)
 		draw_polyline(PackedVector2Array([s + Vector2(0, -r), s + Vector2(r, 0), s + Vector2(0, r), s + Vector2(-r, 0), s + Vector2(0, -r)]), Color(1, 1, 1), 1.5, true)
 		draw_string(get_theme_default_font(), s + Vector2(r + 6, 6), k[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, c)
+
+## Salida normal del nivel (interruptor 11 o línea 52), siempre visible como las llaves (ayuda moderna, v0.5.1):
+## un cuadrado verde con "SALIDA". La salida secreta (51, 124) no se marca, para no destripar los secretos.
+const EXIT_SPECIALS := [11, 52]
+const COL_EXIT := Color(0.25, 1.0, 0.45)
+func _draw_exits() -> void:
+	var pulse := 0.75 + 0.25 * sin(Time.get_ticks_msec() / 180.0)
+	for ln in level.lines:
+		if not ln.special in EXIT_SPECIALS: continue
+		draw_line(_to_screen(ln.a), _to_screen(ln.b), COL_EXIT, 4.0, true)
+		var s := _to_screen((ln.a + ln.b) * 0.5)
+		var r := 8.0 * pulse + 4.0
+		draw_rect(Rect2(s - Vector2(r, r), Vector2(r, r) * 2.0), COL_EXIT)
+		draw_rect(Rect2(s - Vector2(r, r), Vector2(r, r) * 2.0), Color(1, 1, 1), false, 1.5)
+		draw_string(get_theme_default_font(), s + Vector2(r + 6, 6), "SALIDA", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, COL_EXIT)
 
 func _draw_things() -> void:
 	for mo in game.mobjs:

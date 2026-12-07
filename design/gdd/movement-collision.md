@@ -41,6 +41,7 @@ Al pulsar Usar (flanco, no repetido mientras se mantiene), se traza un rayo de `
 ### 7. Vista del jugador (`P_CalcHeight`)
 - `VIEWHEIGHT = 41`. Balanceo: `bob = min((momx² + momy²) >> 2, MAXBOB)` con `MAXBOB = 16` unidades; `viewz = z + viewheight + FixedMul(bob / 2, finesine[(FINEANGLES / 20 × leveltime) & FINEMASK])`.
 - `deltaviewheight` devuelve la cámara a 41 tras un aterrizaje (+¼ por tic).
+- `# FOBOS:` **comodidad (v0.5.1).** La simulación guarda aparte la parte de balanceo (`player.viewbob`, la `b` de la fórmula; 0 en el aire) y la vista la multiplica por la opción *Balanceo al andar* (25 % por defecto; 100 % = DOOM). El balanceo del arma (`sx`, `sy`) se escala por `0,4 + 0,6 × opción`. Además se anda por defecto y Shift corre (opción *Correr siempre* para el modo clásico). Motivo: jugando en 3D, el balanceo de ±8 unidades y correr siempre a 16,5 m/s mareaban. La simulación no cambia (demos y tests idénticos).
 - Techo: `viewz <= ceilingz − 4`.
 - **Muerte (`P_DeathThink`):** `viewheight` baja 1 por tic hasta 6, la cámara gira hacia el atacante (5°/tic) y Usar reinicia el nivel.
 

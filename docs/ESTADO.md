@@ -22,6 +22,16 @@
 | Mods (PNG, GLB, OGG/WAV, defs.json, PWAD) | wad-assets | `main.gd` | sin prueba con un mod real |
 | Exportación a Windows (.exe con todo dentro) y Linux | — | `export_presets.cfg` | la versión Linux arranca y juega |
 
+## v0.5.1 (2026-12-07): paredes sólidas, opciones contra el mareo y salida marcada en el automapa
+Fallo encontrado jugando: corriendo contra ciertas paredes de los niveles nuevos, la cámara entraba en el muro y se veían los enemigos del otro lado. Causa: `Level._build_blockmap` no metía en ningún bloque del blockmap las líneas que caen justo sobre el borde entre dos bloques (x o y múltiplo de 128 desde el origen), así que la colisión, los disparos, el *usar* y la línea de visión no las veían. Afectaba a 101 líneas en E1M2, 24 en E1M3 y 3 en el E1M1 de Freedoom.
+
+| Arreglo | GDD | Archivo | Cómo se probó |
+|---|---|---|---|
+| Cada línea va en todos los bloques que toca, bordes incluidos (margen de 0,5 unidades) | movement-collision | `src/core/level.gd` (`_build_blockmap`) | `tests/test_blockmap.gd`: toda línea de FOBOS1 y Freedoom E1M1–E1M3 se encuentra con `lines_in_box` cada 8 unidades (antes fallaban 3/101/24); prueba de choque contra todas las paredes: distancia mínima 16,00 y 0 atravesadas en los tres niveles (antes E1M2 9,36 con 5 y E1M3 4,52 con 4); captura del mismo punto de E1M2 antes y después |
+| Contra el mareo: opción *Balanceo al andar* (25 % por defecto; la simulación guarda el balanceo aparte en `player.viewbob` y la vista lo atenúa, el del arma también) y *Correr siempre* (NO por defecto: se anda a la velocidad de DOOM y Shift corre). Los ajustes guardados de versiones anteriores pasan a estos valores (`cfgver` 3) | movement-collision, front-end | `src/core/player.gd`, `src/main.gd` (`_update_camera`, `_build_cmd`), `src/view/weapon_view.gd`, `src/ui/main_menu.gd` | `tests/test_comfort.gd` (6 comprobaciones), `tests/test_menu.gd` (+2); captura del menú de opciones |
+| Salida marcada siempre en el automapa (cuadrado verde, "SALIDA"; la secreta no) y aviso al empezar cada nivel: «Objetivo: la SALIDA. Está marcada en el automapa (Tab)» | automap | `src/ui/automap.gd` (`_draw_exits`), `src/main.gd` | capturas de E1M2 |
+| Los tres niveles se pueden terminar: un explorador recorre cada mapa con la simulación real (movimiento, puertas, ascensores, teletransportes, llaves; sin monstruos y sin saltar) y llega a la salida. E1M1 no necesita llave; E1M2 azul → roja → amarilla con 5 interruptores imprescindibles; E1M3 interruptor del pedestal → azul, con 6 imprescindibles (cada uno comprobado quitándolo). Guía con la ruta en [docs/guia](guia/README.md) | e1m1 | — | explorador fuera del repo; guía con imágenes |
+
 ## v0.5.0 (2026-12-07): campaña de tres niveles (E1M1 → E1M2 → E1M3) y árboles en 3D
 Freedoom Phase 1 trae los 9 niveles del episodio 1 (son originales de Freedoom, no copias de los de id): el juego usa E1M2 (*Centro de comunicaciones*, con las 3 llaves) y E1M3 (*Eliminación de residuos*) con los modelos, luces y efectos propios. Con el `doom1.wad` del jugador, la misma campaña son los E1M1–E1M3 de 1993.
 

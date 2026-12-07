@@ -22,7 +22,7 @@
 - **9 armas** de DOOM (puño, motosierra, pistola, escopeta, superescopeta, ametralladora, lanzacohetes, plasma y BFG) y **los monstruos de DOOM** con su IA original, todos como modelos 3D animados.
 - **Todos los objetos en 3D:** botiquines, armaduras, esferas, munición, llaves, traje antirradiación, mapa, gafas y decoración.
 - **Música:** tema original *Hangar de Fobos* y, en E1M1, la música del WAD (MUS de DOOM o MIDI de Freedoom) tocada por el sintetizador del juego.
-- **Ayudas modernas:** salto, mirar arriba/abajo, "E · USAR" junto a la mira al mirar un interruptor, puerta o ascensor, y las llaves marcadas en el automapa (Tab).
+- **Ayudas modernas:** salto, mirar arriba/abajo, "E · USAR" junto a la mira al mirar un interruptor, puerta o ascensor, y las llaves y la salida marcadas en el automapa (Tab).
 - **HUD moderno** con el retrato del marine que reacciona como en DOOM, automapa, fundido en columnas al entrar en un nivel e intermisión con estadísticas.
 - **5 dificultades** de DOOM y mando compatible.
 - **Un nivel completo por partida:** el Hangar de Fobos o el E1M1 (de Freedoom, o el original con tu `doom1.wad`). Al terminarlo, estadísticas y "¡NIVEL SUPERADO!".
@@ -45,13 +45,13 @@
 | Saltar | Espacio | A |
 | Usar (puertas, interruptores) | E / clic derecho | X |
 | Armas (la escopeta la sueltan los sargentos al morir) | 1–7, rueda del ratón | — |
-| Andar (en vez de correr) | Shift | — |
+| Correr (o andar, si activas *Correr siempre*) | Shift | — |
 | Pausa / menú | Esc | Start |
 | Automapa (zoom +/−, F seguir, G cuadrícula, M marca) | Tab | — |
 | Repetir el último mensaje | Intro | — |
 | Pantalla completa | F11 o Alt+Intro | — |
 
-En *Opciones*: sensibilidad, campo de visión, volumen de efectos y de música, mirar arriba/abajo y autoapuntado vertical clásico (los dos activados por defecto), invertir Y, bloom, pantalla (completa o ventana) y tamaño de ventana, automapa superpuesto, oclusión ambiental, resolución dinámica (mantiene los 60 FPS bajando la resolución 3D en las zonas más cargadas) y resolución 3D.
+En *Opciones*: sensibilidad, campo de visión, volumen de efectos y de música, **balanceo al andar** (25 % por defecto) y **correr siempre** (desactivado por defecto: se anda y Shift corre; las dos cosas evitan el mareo en 3D), mirar arriba/abajo y autoapuntado vertical clásico (los dos activados por defecto), invertir Y, bloom, pantalla (completa o ventana) y tamaño de ventana, automapa superpuesto, oclusión ambiental, resolución dinámica (mantiene los 60 FPS bajando la resolución 3D en las zonas más cargadas) y resolución 3D.
 
 El `.exe` lleva el juego y el motor dentro: no hace falta instalar Godot ni nada más.
 
@@ -61,6 +61,7 @@ El `.exe` lleva el juego y el motor dentro: no hace falta instalar Godot ni nada
 |---|---|
 | [Brief del juego](design/game-brief.md) | La visión: qué es Fobos, para quién, el estilo 3D moderno y las decisiones tomadas. |
 | [GDD por sistemas](design/gdd/systems-index.md) | Índice de los 15 documentos de diseño: simulación, movimiento, IA, armas, mapas, renderizador, HUD, menús, audio, automapa… |
+| [Guía de los niveles](docs/guia/README.md) | Cómo terminar E1M1, E1M2 y E1M3 de Freedoom: mapa con la ruta, llaves e interruptores (spoilers). |
 | [Estado del proyecto](docs/ESTADO.md) | Qué está hecho y cómo se probó, novedades de cada versión y lo pendiente. |
 | [Análisis del código de DOOM](docs/doom-source-analysis.md) | Cómo funciona `linuxdoom-1.10` y qué parte se portó a cada archivo. |
 | [Ejemplo de mod](docs/mod-ejemplo/README.md) | Un mod completo (desactivado) para cambiar estadísticas, texturas y modelos. |

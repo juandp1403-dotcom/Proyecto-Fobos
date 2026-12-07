@@ -19,6 +19,7 @@ El mapa vectorial de DOOM (Tab): líneas de colores sobre negro, la flecha del j
 - Transformación: `pantalla = (mundo − m_center) × scale_mtof`; zoom ×1,02 por tic al mantener la tecla (`M_ZOOMIN`).
 
 - **Llaves en el mapa** (`# FOBOS:` ayuda moderna, 2026-12-07): las llaves y calaveras que quedan en el nivel se dibujan siempre, aunque su zona no se haya visto, como un rombo de su color con el nombre (LLAVE AZUL…). Desaparecen al cogerlas.
+- **Salida en el mapa** (`# FOBOS:` ayuda moderna, v0.5.1): la línea de salida normal (especiales 11 y 52) se dibuja siempre en verde con un cuadrado que late y el rótulo SALIDA. La salida secreta (51, 124) no se marca. Al empezar cada nivel, el mensaje del título añade «Objetivo: la SALIDA. Está marcada en el automapa (Tab)».
 
 ## Edge Cases
 - **Abrir el automapa mientras se está muriendo:** se permite, como en el original.

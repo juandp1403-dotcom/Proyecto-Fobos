@@ -126,7 +126,7 @@ func tick(cmd: Dictionary) -> void:
 	if exited != null: return
 	for mo in mobjs:
 		mo.px = mo.x; mo.py = mo.y; mo.pz = mo.z; mo.pangle = mo.angle
-	player.pviewz = player.viewz
+	player.pviewz = player.viewz; player.pviewbob = player.viewbob
 	player.cmd = cmd
 	player.think()
 	var i := 0
