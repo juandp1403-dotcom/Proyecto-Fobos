@@ -527,6 +527,28 @@ func use_lines(p) -> void:
 		use_special_line(mo, ld, Level.point_on_line_side(mo.x, mo.y, ld))
 		return
 
+## Llave que pide cada puerta o interruptor con cerradura ("b", "y", "r").
+const LOCK_KEY := {26: "b", 32: "b", 99: "b", 133: "b", 27: "y", 34: "y", 136: "y", 137: "y", 28: "r", 33: "r", 134: "r", 135: "r"}
+
+## Lo que activaría USAR ahora mismo (mismo recorrido que use_lines, sin activar nada): {"line", "key"}
+## o {} si no hay nada usable a su alcance. "key" es la llave que falta ("" si no hace falta o ya la tiene).
+## Para el indicador "E · usar" de la interfaz.
+func usable_line_ahead(p) -> Dictionary:
+	var mo: Mobj = p.mo
+	var x2 := mo.x + cos(mo.angle) * USERANGE; var y2 := mo.y + sin(mo.angle) * USERANGE
+	for ic in intercepts(mo.x, mo.y, x2, y2, false):
+		var ld = ic.line
+		if not ld.special:
+			if ld.backsector == null or line_opening(ld).range <= 0: return {}
+			continue
+		if Level.point_on_line_side(mo.x, mo.y, ld) and ld.special != 124: return {}
+		var sp = Specials.TABLE.get(int(ld.special))
+		if sp == null or (sp.trig != "S" and sp.trig != "D"): return {}
+		var need: String = LOCK_KEY.get(int(ld.special), "")
+		if need != "" and (p.cards.get(need, false) or p.cards.get(need.to_upper(), false)): need = ""
+		return {"line": ld, "key": need}
+	return {}
+
 func noise_alert(target: Mobj, emitter: Mobj) -> void:
 	Level.validcount += 1
 	_recursive_sound(emitter.sector, 0, target, Level.validcount)
@@ -611,6 +633,10 @@ func kill_mobj(source, target: Mobj) -> void:
 		var mo := spawn_mobj(target.x, target.y, "floor", item)
 		mo.flags |= Mobj.DROPPED
 
+## Pista al recoger cartuchos sin escopeta (en DOOM los cartuchos solos no dan el arma).
+func _need_shotgun(p) -> String:
+	return "" if p.weaponowned[2] or p.weaponowned[8] else " Necesitas una escopeta: la sueltan los sargentos."
+
 func touch_special_thing(special: Mobj, toucher: Mobj) -> void:
 	var delta := special.z - toucher.z
 	if delta > toucher.height or delta < -8: return
@@ -687,10 +713,10 @@ func touch_special_thing(special: Mobj, toucher: Mobj) -> void:
 			msg = "Recogiste un pack de baterías."
 		"SHEL":
 			if not p.give_ammo(1, 1): return
-			msg = "Recogiste 4 cartuchos."
+			msg = "Recogiste 4 cartuchos." + _need_shotgun(p)
 		"SBOX":
 			if not p.give_ammo(1, 5): return
-			msg = "Recogiste una caja de cartuchos."
+			msg = "Recogiste una caja de cartuchos." + _need_shotgun(p)
 		"BPAK":
 			if not p.backpack:
 				for i in 4: p.maxammo[i] *= 2

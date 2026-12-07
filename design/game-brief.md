@@ -9,7 +9,7 @@
 
 **Genre:** FPS clásico (port fiel de DOOM v1.10 para Linux, `linuxdoom-1.10`).
 
-**Controls:** los de DOOM: flechas o WASD para moverse, ratón para girar, Ctrl o clic para disparar, Espacio o E para usar, Shift para correr, 1–7 armas, Tab mapa y Esc menú. Mirar arriba y abajo con el ratón **desactivado** por defecto, como el original; se activa como opción.
+**Controls:** los de DOOM: flechas o WASD para moverse, ratón para girar, Ctrl o clic para disparar, E o clic derecho para usar, **Espacio para saltar** (extensión), Shift para andar, 1–7 armas, Tab mapa y Esc menú. Mirar arriba y abajo con el ratón y el autoapuntado vertical de DOOM **activados** por defecto (decisión del 2026-12-06: sin ellos había enemigos imposibles de alcanzar); se pueden desactivar en Opciones.
 
 **Question:** ¿Puede un port en GDScript reproducir E1M1 con la misma lógica de juego que el original, sobre una arquitectura que permita cambiar cualquier asset o definición sin tocar el código?
 

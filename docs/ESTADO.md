@@ -22,6 +22,21 @@
 | Mods (PNG, GLB, OGG/WAV, defs.json, PWAD) | wad-assets | `main.gd` | sin prueba con un mod real |
 | Exportación a Windows (.exe con todo dentro) y Linux | — | `export_presets.cfg` | la versión Linux arranca y juega |
 
+## v0.4.2 (2026-12-07): ayudas para encontrar el camino (llaves en el automapa, indicador de usar)
+El E1M1 de Freedoom está completo: la llave azul está (en las 5 dificultades) sobre una plataforma a la que se sube con un ascensor que hay que activar (USAR sobre el bloque oscuro); con ella se abren las 2 puertas azules y se llega a la salida. Análisis de alcanzabilidad por sectores (puertas, ascensores y suelos que bajan, sin saltar) + prueba de cada mecanismo en la simulación: ascensor 103 (baja a 8 y sube a 136 llevando al jugador), puerta 54, llave, puertas azules 421 y 520. Lo que faltaba era que se pudiera encontrar.
+
+| Novedad | GDD | Archivo | Cómo se probó |
+|---|---|---|---|
+| Indicador "E · USAR" junto a la mira al mirar un interruptor, puerta o ascensor a su alcance; "Necesitas la llave azul" (en rojo) si es una puerta con cerradura | front-end, status-bar | `src/core/game.gd` (`usable_line_ahead`, solo lectura), `src/ui/hud.gd` (`set_use_prompt`), `src/main.gd` | `tests/test_jump.gd` (3 comprobaciones nuevas) + captura frente al ascensor |
+| Llaves y calaveras siempre marcadas en el automapa (rombo de su color con el nombre) hasta cogerlas; el aviso de la puerta cerrada dice que están en el automapa | automap | `src/ui/automap.gd` (`_draw_keys`), `src/core/specials.gd` | captura del automapa de E1M1 |
+
+## v0.4.1 (2026-12-06): salto, mirar arriba/abajo y autoapuntado por defecto
+| Novedad | GDD | Archivo | Cómo se probó |
+|---|---|---|---|
+| Corregido: mirar arriba/abajo y el autoapuntado vertical venían **desactivados**, así que los disparos iban siempre en horizontal y los enemigos en cornisas no se podían matar. Ahora vienen activados (también para quien ya tenía `ajustes.json`: `cfgver` 2) | renderer | `src/main.gd` (`SETTINGS_VERSION`, `_load_settings`) | `tests/test_jump.gd` (un imp 40 unidades más alto: con autoapuntado se alcanza; con la mira hacia arriba también) |
+| Salto con Espacio (A en el mando; Usar pasa a E / clic derecho / X): sube 36 unidades, suficiente para las cornisas bajas | movement-collision | `src/core/player.gd` (`JUMP_MOMZ`, `JUMP_DELAY`) | `tests/test_jump.gd` (7 comprobaciones) |
+| Escopeta: en el E1M1 de Freedoom, en dificultad media o alta, solo la sueltan los sargentos (las del suelo son de las dificultades fáciles y de multijugador), como en DOOM. Al coger cartuchos sin escopeta, el mensaje lo dice; también *Cómo se juega* | weapons, front-end | `src/core/game.gd` (`_need_shotgun`), `src/ui/main_menu.gd` | comprobación en E1M1: 10 sargentos, el muerto suelta la escopeta, se coge y la tecla 3 la saca |
+
 ## v0.4.0 (2026-12-06): E1M1 jugable sin WAD (Freedoom incluido) y salida sin cuelgues
 | Novedad | GDD | Archivo | Cómo se probó |
 |---|---|---|---|

@@ -42,6 +42,11 @@ var powers := {"invul": 0, "strength": 0, "invis": 0, "ironfeet": 0, "allmap": 0
 var playerstate := "live"
 var attacker = null
 var god := false
+## Salto: velocidad vertical inicial (unidades/tic), tics de espera entre saltos y hueco mínimo sobre la cabeza.
+const JUMP_MOMZ := 8.0
+const JUMP_DELAY := 18
+const JUMP_HEADROOM := 8.0
+var jump_wait := 0
 var pitch := 0.0
 var autoaim := true
 var cmd := {}
@@ -152,6 +157,12 @@ func think() -> void:
 func move_player() -> void:
 	mo.angle = fposmod(mo.angle + cmd.get("angleturn", 0.0), TAU)
 	var onground := mo.z <= mo.floorz
+	# salto (no existe en DOOM; añadido para alcanzar cornisas). Con JUMP_MOMZ = 8 y la gravedad de 1
+	# por tic se sube 8+7+…+1 = 36 unidades: lo justo para subir a un escalón de hasta ~36.
+	if jump_wait > 0: jump_wait -= 1
+	if cmd.get("jump", false) and onground and jump_wait == 0 and mo.ceilingz - mo.floorz > mo.height + JUMP_HEADROOM:
+		mo.momz = JUMP_MOMZ
+		jump_wait = JUMP_DELAY
 	var fm: float = cmd.get("forwardmove", 0)
 	var sm: float = cmd.get("sidemove", 0)
 	if fm and onground:
@@ -200,7 +211,7 @@ func death_think() -> void:
 		else: mo.angle = fposmod(mo.angle - five, TAU)
 	elif damagecount: damagecount -= 1
 	if deathtime < 0: deathtime = g.leveltime
-	if cmd.get("use", false) and g.leveltime > deathtime + 10: g.events.append({"t": "reborn"})
+	if (cmd.get("use", false) or cmd.get("jump", false)) and g.leveltime > deathtime + 10: g.events.append({"t": "reborn"})
 
 # ------------------------------------------------------------------ psprites (p_pspr.c)
 func set_psprite(pos: int, st: int) -> void:

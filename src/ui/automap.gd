@@ -179,6 +179,7 @@ func _draw() -> void:
 			if col.a == 0.0: continue
 		draw_line(_to_screen(ln.a), _to_screen(ln.b), col, w, true)
 	if cheat == 2: _draw_things()
+	_draw_keys()
 	_draw_player()
 	for i in marks.size():
 		var s := _to_screen(marks[i])
@@ -222,6 +223,24 @@ func _draw_player() -> void:
 	var pos := Vector2(mo.x, mo.y)
 	if game.leveltime > 0 and game.exited == null and false: pass
 	_draw_arrow(pos, mo.angle, 16.0 * 8.0 / 7.0, COL_PLAYER)
+
+## Llaves y calaveras que quedan en el nivel, siempre visibles (ayuda moderna, no está en DOOM): un rombo de
+## su color con el nombre, para saber adónde ir cuando una puerta pide una llave.
+const KEY_SPRITES := {"BKEY": ["LLAVE AZUL", Color(0.3, 0.45, 1)], "BSKU": ["CALAVERA AZUL", Color(0.3, 0.45, 1)],
+	"YKEY": ["LLAVE AMARILLA", Color(1, 0.9, 0.2)], "YSKU": ["CALAVERA AMARILLA", Color(1, 0.9, 0.2)],
+	"RKEY": ["LLAVE ROJA", Color(1, 0.25, 0.2)], "RSKU": ["CALAVERA ROJA", Color(1, 0.25, 0.2)]}
+func _draw_keys() -> void:
+	var pulse := 0.75 + 0.25 * sin(Time.get_ticks_msec() / 180.0)
+	for mo in game.mobjs:
+		if mo.removed: continue
+		var k = KEY_SPRITES.get(Defs.SPRITES[mo.sprite])
+		if k == null: continue
+		var s := _to_screen(Vector2(mo.x, mo.y))
+		var r := 9.0 * pulse + 4.0
+		var c: Color = k[1]
+		draw_colored_polygon(PackedVector2Array([s + Vector2(0, -r), s + Vector2(r, 0), s + Vector2(0, r), s + Vector2(-r, 0)]), c)
+		draw_polyline(PackedVector2Array([s + Vector2(0, -r), s + Vector2(r, 0), s + Vector2(0, r), s + Vector2(-r, 0), s + Vector2(0, -r)]), Color(1, 1, 1), 1.5, true)
+		draw_string(get_theme_default_font(), s + Vector2(r + 6, 6), k[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, c)
 
 func _draw_things() -> void:
 	for mo in game.mobjs:

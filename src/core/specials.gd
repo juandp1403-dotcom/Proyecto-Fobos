@@ -306,7 +306,7 @@ static func ev_vertical_door(g, line, thing) -> bool:
 	if need != "":
 		if p == null: return false
 		if not p.cards.get(need, false) and not p.cards.get(need.to_upper(), false):
-			g.message("Necesitas una llave %s para abrir esta puerta." % {"b": "azul", "y": "amarilla", "r": "roja"}[need])
+			g.message("Necesitas una llave %s para abrir esta puerta. Está marcada en el automapa (Tab)." % {"b": "azul", "y": "amarilla", "r": "roja"}[need])
 			g.sound(null, "oof")
 			return false
 	var sec = line.backsector

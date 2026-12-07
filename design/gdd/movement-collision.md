@@ -10,7 +10,8 @@ Port **literal** de la física de DOOM, que es 2D más alturas: los objetos son 
 
 ### 1. Jugador (`P_MovePlayer`, cada tic)
 1. `angle += angleturn << 16`.
-2. `onground = z <= floorz`. **Solo en el suelo** se aplica el empuje: `P_Thrust(angle, forwardmove × 2048)` y `P_Thrust(angle − ANG90, sidemove × 2048)`. **No hay control en el aire** ni salto (como el original).
+2. `onground = z <= floorz`. **Solo en el suelo** se aplica el empuje: `P_Thrust(angle, forwardmove × 2048)` y `P_Thrust(angle − ANG90, sidemove × 2048)`. **No hay control en el aire** (como el original).
+   - **Salto** (`# FOBOS:` extensión, 2026-12-06; no existe en DOOM): con `cmd.jump`, en el suelo, sin salto en los últimos `JUMP_DELAY` tics y con al menos `JUMP_HEADROOM` de hueco sobre la cabeza, `momz = JUMP_MOMZ`. Con la gravedad de DOOM (1 por tic) sube `8+7+…+1 = 36` unidades y vuelve al suelo en ~15 tics; el empuje que llevaba se conserva en el aire. Sin el campo `jump` en la orden (demos, pruebas) no cambia nada.
 3. Si se mueve y está en `S_PLAY`, pasa a `S_PLAY_RUN1` (animación del cuerpo, visible en el modo espejo y en multijugador).
 
 ### 2. Movimiento horizontal (`P_XYMovement`, para todo mobj con momento)
@@ -63,13 +64,14 @@ Cuando una puerta, un ascensor o un techo se mueve, se revisan los things del se
 - **Lo usan:** weapons (hitscan), interactions (pickups y daño), monster-ai (`P_Move`), map-specials (cruzar y usar líneas) y el renderer (`viewz`).
 
 ## Tuning Knobs
-Ninguno: las constantes de la simulación son las de DOOM. `noclip` y `godmode` solo en desarrollo.
+Las constantes de la simulación son las de DOOM. Solo el salto (extensión) tiene ajustes, en `src/core/player.gd`: `JUMP_MOMZ = 8` (altura ≈ JUMP_MOMZ·(JUMP_MOMZ+1)/2 = 36), `JUMP_DELAY = 18` tics, `JUMP_HEADROOM = 8`. `noclip` y `godmode` solo en desarrollo.
 
 ## Acceptance Criteria
 - [ ] Test: desde parado, manteniendo correr hacia delante, la velocidad tras N tics coincide **exactamente** (en punto fijo) con una tabla calculada con `p_user.c` y `p_mobj.c` compilados.
 - [ ] Test: un escalón de 24 se sube y uno de 25 no.
 - [ ] Test: la fricción para en seco por debajo de `STOPSPEED`.
 - [ ] El jugador no tiene control en el aire (caer por un borde conserva la dirección).
+- [x] El salto sube ~36 unidades, aterriza en <25 tics y mantener Espacio no salta en cada tic (`tests/test_jump.gd`).
 - [ ] Usar a 63 unidades de una puerta la abre; a 65, no.
 - [ ] El *strafe running* es ~1,4× más rápido que correr de frente (como el original).
 - [ ] Un barril que explota a 64 unidades (en el eje mayor) del jugador (radio 16) le hace `128 − (64 − 16) = 80` de daño antes de la armadura.

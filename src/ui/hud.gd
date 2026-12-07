@@ -170,6 +170,20 @@ func _small(parent: Node) -> Label:
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	return l
 
+## Indicador junto a la mira de lo que se puede usar ("E · usar", o la llave que falta). "" lo oculta.
+func set_use_prompt(t: String, locked := false) -> void:
+	if use_label == null:
+		use_label = _label(self, 20, Color(0.95, 0.95, 0.85))
+		use_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		use_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		use_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		use_label.position.y += 44
+	use_label.text = t
+	use_label.visible = t != ""
+	use_label.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45) if locked else Color(0.95, 0.95, 0.85))
+
+var use_label: Label
+
 func show_message(t: String) -> void:
 	msg_label.text = t
 	msg_time = 4.0

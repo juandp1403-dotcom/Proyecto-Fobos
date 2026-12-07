@@ -39,7 +39,7 @@ El corazón de la fidelidad. La simulación avanza en **tics fijos de 1/35 s** c
 - Cada tic el input se convierte en `{forwardmove:int8, sidemove:int8, angleturn:int16, buttons:u8}`. El resto del juego **solo** ve el ticcmd, nunca el input directo (eso hace posible grabar y reproducir demos).
 - Valores originales: `forwardmove = {0x19, 0x32}` (andar/correr), `sidemove = {0x18, 0x28}`, `angleturn = {640, 1280, 320}` (normal, rápido, giro lento las primeras 6 tics de teclado).
 - **Ratón:** `angleturn -= mousex × 8` (DOOM: `mousex = ev->data2 × (mouseSensitivity + 5) / 10`). La sensibilidad se ajusta en el menú (0–9, por defecto 5).
-- **Mirar arriba/abajo** (opcional y desactivado por defecto): se guarda **fuera** del ticcmd original, en un campo extra `lookpitch` que solo usa la presentación y el autoapuntado lo ignora (`# FOBOS:` extensión).
+- **Mirar arriba/abajo** (opción, activada por defecto desde la v0.4.1): se guarda **fuera** del ticcmd original, en `player.pitch`; si el autoapuntado no encuentra objetivo (o está desactivado), los disparos siguen la mira (`tan(pitch)`) (`# FOBOS:` extensión).
 
 ### 7. Interfaz simulación → presentación
 - Estado legible: `level.sectors[i].floorheight/ceilingheight/lightlevel/floorpic/ceilingpic`, `level.sides[i].textures/offsets`, `mobjs` (x, y, z, angle, sprite, frame, flags) y `player` (viewz, psprites, damagecount, bonuscount, powers).

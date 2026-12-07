@@ -18,6 +18,8 @@ El mapa vectorial de DOOM (Tab): líneas de colores sobre negro, la flecha del j
 ## Formulas
 - Transformación: `pantalla = (mundo − m_center) × scale_mtof`; zoom ×1,02 por tic al mantener la tecla (`M_ZOOMIN`).
 
+- **Llaves en el mapa** (`# FOBOS:` ayuda moderna, 2026-12-07): las llaves y calaveras que quedan en el nivel se dibujan siempre, aunque su zona no se haya visto, como un rombo de su color con el nombre (LLAVE AZUL…). Desaparecen al cogerlas.
+
 ## Edge Cases
 - **Abrir el automapa mientras se está muriendo:** se permite, como en el original.
 - **Líneas `ML_DONTDRAW`:** nunca se dibujan.

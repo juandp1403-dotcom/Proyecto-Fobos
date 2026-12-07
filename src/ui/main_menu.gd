@@ -195,10 +195,11 @@ func _build_page() -> void:
 		"help":
 			page_title.text = "CÓMO SE JUEGA"
 			rows = [["MOVERSE", "W A S D  ·  flechas"], ["MIRAR", "ratón  (← → para girar)"], ["DISPARAR", "clic izquierdo  ·  Ctrl"],
-				["USAR", "E  ·  Espacio  ·  clic derecho  (puertas e interruptores)"], ["ARMAS", "1 – 7  ·  rueda del ratón"],
+				["SALTAR", "Espacio"], ["USAR", "E  ·  clic derecho  (puertas e interruptores)"],
+				["ARMAS", "1 – 7  ·  rueda del ratón  (la escopeta la sueltan los sargentos)"],
 				["ANDAR", "Shift  (en vez de correr)"], ["AUTOMAPA", "Tab   (+ − zoom · F seguir · G rejilla)"],
 				["REPETIR MENSAJE", "Intro"], ["PANTALLA COMPLETA", "F11  ·  Alt + Intro"], ["MENÚ", "Esc"],
-				["MANDO", "sticks moverse y mirar · RB disparar · A usar · Start menú"]]
+				["MANDO", "sticks moverse y mirar · RB disparar · A saltar · X usar · Start menú"]]
 			items.append({"text": "VOLVER", "do": func(): back()})
 		"credits":
 			page_title.text = "CRÉDITOS"

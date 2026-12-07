@@ -3,7 +3,7 @@
 extends Node
 
 const S := 1.0 / 32.0
-const VERSION := "0.4.0"
+const VERSION := "0.4.2"
 const SKILLS := ["Soy demasiado joven para morir", "Hey, no tan fuerte", "Hazme daño en abundancia", "Ultraviolencia", "Pesadilla"]
 const PARS := {"E1M1": 30, "E1M2": 75, "E1M3": 120, "E1M4": 90, "E1M5": 165, "E1M6": 180, "E1M7": 180, "E1M8": 30, "E1M9": 165,
 	"E2M1": 90, "E2M2": 90, "E2M3": 90, "E2M4": 120, "E2M5": 90, "E2M6": 360, "E2M7": 240, "E2M8": 30, "E2M9": 170,
@@ -37,8 +37,11 @@ var state := "menu"           # menu | play | pause | dead | inter
 var acc := 0.0
 var mouse_dx := 0.0
 var mouse_dy := 0.0
-var settings := {"sens": 1.0, "invert": false, "autoaim": false, "fov": 90.0, "glow": true, "volume": 0.8, "music": 0.7,
-	"freelook": false, "fullscreen": false, "map_overlay": false, "ssao": false, "res3d": 1.0, "dynres": true, "winsize": "1280x720"}   # freelook desactivado por defecto (renderer.md)
+var settings := {"sens": 1.0, "invert": false, "autoaim": true, "fov": 90.0, "glow": true, "volume": 0.8, "music": 0.7,
+	"freelook": true, "fullscreen": false, "map_overlay": false, "ssao": false, "res3d": 1.0, "dynres": true, "winsize": "1280x720",
+	"cfgver": SETTINGS_VERSION}   # mirar arriba/abajo y autoapuntado vertical activados por defecto (renderer.md, v0.4.1)
+## Versión de los ajustes guardados: al subirla, _load_settings() reaplica los valores por defecto que cambiaron.
+const SETTINGS_VERSION := 2
 var carry = null
 
 var world_env: WorldEnvironment
@@ -113,7 +116,7 @@ func _ready() -> void:
 func _setup_input() -> void:
 	var keys := {
 		"forward": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A], "right": [KEY_D],
-		"turn_left": [KEY_LEFT], "turn_right": [KEY_RIGHT], "fire": [KEY_CTRL], "use": [KEY_E, KEY_SPACE],
+		"turn_left": [KEY_LEFT], "turn_right": [KEY_RIGHT], "fire": [KEY_CTRL], "use": [KEY_E], "jump": [KEY_SPACE],
 		"walk": [KEY_SHIFT], "pause": [KEY_ESCAPE], "w1": [KEY_1], "w2": [KEY_2], "w3": [KEY_3], "w4": [KEY_4],
 		"w5": [KEY_5], "w6": [KEY_6], "w7": [KEY_7], "automap": [KEY_TAB]}
 	for a in keys:
@@ -126,7 +129,7 @@ func _setup_input() -> void:
 	var mr := InputEventMouseButton.new(); mr.button_index = MOUSE_BUTTON_RIGHT
 	InputMap.action_add_event("use", mr)
 	# mando
-	for pair in [["fire", JOY_BUTTON_RIGHT_SHOULDER], ["use", JOY_BUTTON_A], ["pause", JOY_BUTTON_START]]:
+	for pair in [["fire", JOY_BUTTON_RIGHT_SHOULDER], ["jump", JOY_BUTTON_A], ["use", JOY_BUTTON_X], ["pause", JOY_BUTTON_START]]:
 		var jb := InputEventJoypadButton.new(); jb.button_index = pair[1]
 		InputMap.action_add_event(pair[0], jb)
 	var jt := InputEventJoypadMotion.new(); jt.axis = JOY_AXIS_TRIGGER_RIGHT; jt.axis_value = 1.0
@@ -151,7 +154,7 @@ func _input(ev: InputEvent) -> void:
 	if state == "play" and ev is InputEventMouseButton and ev.pressed:
 		if ev.button_index == MOUSE_BUTTON_WHEEL_UP: _cycle_weapon(1)
 		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN: _cycle_weapon(-1)
-	if state == "inter" and (ev.is_action_pressed("use") or ev.is_action_pressed("fire")): _inter_press()
+	if state == "inter" and (ev.is_action_pressed("use") or ev.is_action_pressed("jump") or ev.is_action_pressed("fire")): _inter_press()
 	if state == "play" and ev is InputEventKey and ev.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -188,7 +191,7 @@ func _build_cmd() -> Dictionary:
 		if pending_weapon == 8: weapon_sel = 2
 		pending_weapon = -1
 	return {"forwardmove": fm, "sidemove": sm, "angleturn": turn, "attack": Input.is_action_pressed("fire"),
-		"use": Input.is_action_pressed("use"), "weapon": weapon_sel}
+		"use": Input.is_action_pressed("use"), "jump": Input.is_action_pressed("jump"), "weapon": weapon_sel}
 
 # ------------------------------------------------------------------ WAD y mods
 func _base_dirs() -> Array:
@@ -589,6 +592,7 @@ func _process(dt: float) -> void:
 	weapon.visible = hud.visible and state != "inter" and not (automap.active and not automap.overlay)
 	var alpha := clampf(acc * DoomGame.TICRATE, 0.0, 1.0) if state in ["play", "dead"] else 1.0
 	_update_camera(alpha)
+	if Engine.get_process_frames() % 3 == 0: _update_use_prompt()
 	world.update_frame(game.leveltime, Time.get_ticks_msec() / 1000.0)
 	things.update_views(alpha, Time.get_ticks_msec() / 1000.0, dt)
 	var p := game.player
@@ -622,6 +626,18 @@ func _update_camera(alpha: float) -> void:
 	cam.rotation = Vector3(game.player.pitch, mo.angle - PI / 2, 0)
 	cam.fov = settings.fov * 0.82
 	sounds.position = Vector3.ZERO
+
+const KEY_NAMES := {"b": "azul", "y": "amarilla", "r": "roja"}
+## "E · USAR" junto a la mira cuando hay un interruptor, puerta o ascensor al alcance (o la llave que falta).
+func _update_use_prompt() -> void:
+	var t := ""
+	var locked := false
+	if state == "play" and game.player.playerstate == "live" and not (automap.active and not automap.overlay):
+		var u := game.usable_line_ahead(game.player)
+		if not u.is_empty():
+			if u.key != "": t = "Necesitas la llave %s" % KEY_NAMES[u.key]; locked = true
+			else: t = "E · USAR"
+	hud.set_use_prompt(t, locked)
 
 func _handle_events() -> void:
 	var p := game.player
@@ -858,3 +874,6 @@ func _load_settings() -> void:
 		if j is Dictionary:
 			for k in j:
 				if settings.has(k): settings[k] = j[k]
+			if int(j.get("cfgver", 1)) < 2:   # antes de la v0.4.1 venían desactivados y había enemigos imposibles de alcanzar
+				settings.freelook = true; settings.autoaim = true
+			settings.cfgver = SETTINGS_VERSION

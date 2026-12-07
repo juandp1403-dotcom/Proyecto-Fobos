@@ -18,7 +18,7 @@ No se porta el renderizador por software de DOOM. El nivel se dibuja en **3D rea
 | Texturas | 4 px por unidad de mapa (512 px por pared de 128), anisotrópico, mipmaps; cada una con `_n` (normal), `_r` (rugosidad) y `_e` (emisión) opcionales |
 | Campo de visión | horizontal configurable de 70° a 110° (90° por defecto), *Hor+* en panorámico |
 | Interpolación | siempre activa: la vista interpola entre el tic anterior y el actual |
-| Mirar arriba/abajo | opción del menú, **desactivada por defecto** (el autoapuntado vertical de DOOM sigue funcionando) |
+| Mirar arriba/abajo | opción del menú, **activada por defecto** desde la v0.4.1, junto con el autoapuntado vertical de DOOM: con los dos desactivados los disparos iban siempre en horizontal y los enemigos en alto eran imposibles de alcanzar |
 | Antialiasing | FXAA (el MSAA 2× costaba ~4 ms en una gráfica integrada); el arma, FXAA en su propia vista. SSAO opcional, desactivado por defecto (~3 ms) |
 
 ### 2. Shader de mundo (paredes, suelos y techos, `shaders/world.gdshader`)

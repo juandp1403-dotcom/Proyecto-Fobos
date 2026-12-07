@@ -60,8 +60,8 @@ func _run() -> void:
 
 func _menu(wad: bool, pause: bool) -> MainMenu:
 	var m := MainMenu.new()
-	m.settings = {"sens": 1.0, "fov": 90.0, "volume": 0.8, "music": 0.7, "freelook": false, "invert": false,
-		"autoaim": false, "glow": true, "fullscreen": false, "map_overlay": false, "winsize": "1280x720"}
+	m.settings = {"sens": 1.0, "fov": 90.0, "volume": 0.8, "music": 0.7, "freelook": true, "invert": false,
+		"autoaim": true, "glow": true, "fullscreen": false, "map_overlay": false, "winsize": "1280x720"}
 	m.e1m1_available = wad
 	m.wad_name = "doom1.wad"
 	m.in_game = pause
