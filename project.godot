@@ -4,7 +4,7 @@ config_version=5
 [application]
 config/name="Proyecto Fobos"
 config/description="Port de DOOM en 3D moderno con Godot. Motor GPL-2.0; los datos de DOOM se cargan de tu WAD."
-config/version="0.4.2"
+config/version="0.5.0"
 run/main_scene="res://src/main.tscn"
 config/icon="res://assets/icon.png"
 config/windows_native_icon="res://assets/icon.ico"

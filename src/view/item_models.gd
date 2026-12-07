@@ -93,6 +93,9 @@ static func _build(spr: String) -> Node3D:
 		"CBRA": return candelabra()
 		"COL1", "COL2", "COL3", "COL4", "COL5", "COL6": return column(spr)
 		"POL5": return gore_pool()
+		"TRE1": return burnt_tree()
+		"TRE2": return big_tree()
+		"SMIT": return stalagmite()
 		"TRED", "TGRN", "TBLU": return torch({"TRED": Color(1.0, 0.25, 0.12), "TGRN": Color(0.3, 1.0, 0.35), "TBLU": Color(0.3, 0.5, 1.0)}[spr], 2.1)
 		"SMRT", "SMGT", "SMBT": return torch({"SMRT": Color(1.0, 0.25, 0.12), "SMGT": Color(0.3, 1.0, 0.35), "SMBT": Color(0.3, 0.5, 1.0)}[spr], 1.1)
 	return null
@@ -481,3 +484,61 @@ static func column(spr: String) -> Node3D:
 	if spr in ["COL2", "COL4"]:
 		Models.ring(r, 0.36, 0.42, gunmetal(), Vector3(0, 0.68, 0))
 	return r
+
+# ------------------------------------------------------------------ vegetación y roca
+## Rama: cápsula que sale de `base` con giro `yaw` e inclinación `tilt` (0 = vertical). Devuelve su punta.
+static func _branch(r: Node3D, base: Vector3, yaw: float, tilt: float, length: float, radius: float, m: Material) -> Vector3:
+	var dir := Vector3(-sin(tilt) * cos(yaw), cos(tilt), sin(tilt) * sin(yaw))
+	Models.cap(r, radius, length + radius * 2.0, m, base + dir * length * 0.5, Vector3(0, yaw, tilt))
+	return base + dir * length
+
+## Árbol quemado (TRE1): tronco carbonizado y retorcido, ramas secas y alguna brasa en las grietas.
+static func burnt_tree() -> Node3D:
+	var r := _root(0.3)
+	var bark := _m(Color(0.09, 0.075, 0.065), 0.95, 0.0)
+	var char_ := _m(Color(0.05, 0.045, 0.04), 1.0, 0.0)
+	Models.lathe(r, "burnt_trunk", PackedVector2Array([Vector2(0, 0), Vector2(0.3, 0), Vector2(0.2, 0.12), Vector2(0.15, 0.5), Vector2(0.13, 1.1), Vector2(0.09, 1.6), Vector2(0.05, 1.95), Vector2(0, 2.0)]), bark, Vector3.ZERO, Vector3.ZERO, 9)
+	for k in 4:   # raíces
+		var a := TAU * k / 4 + 0.4
+		_branch(r, Vector3(0, 0.22, 0), a, 1.95, 0.4, 0.06, char_)
+	var b1 := _branch(r, Vector3(0, 1.05, 0), 0.3, 0.9, 0.62, 0.055, bark)
+	_branch(r, b1, 0.9, 0.5, 0.36, 0.03, char_)
+	var b2 := _branch(r, Vector3(0, 1.4, 0), 2.6, 0.75, 0.55, 0.045, bark)
+	_branch(r, b2, 2.0, 0.25, 0.32, 0.025, char_)
+	var b3 := _branch(r, Vector3(0, 1.75, 0), 4.4, 0.6, 0.45, 0.035, bark)
+	_branch(r, b3, 4.9, 1.1, 0.25, 0.02, char_)
+	_branch(r, Vector3(0, 1.9, 0), 1.5, 0.3, 0.35, 0.03, char_)
+	var ember := glow(Color(1.0, 0.35, 0.08), 2.2)
+	for e in [[Vector3(0.14, 0.45, 0.03), Vector3(0.5, 1.6, 0.5)], [Vector3(-0.08, 0.9, 0.1), Vector3(0.5, 1.4, 0.5)], [Vector3(0.03, 1.3, -0.12), Vector3(0.5, 1.2, 0.5)]]:
+		Models.sph(r, 0.03, ember, e[0], e[1])
+	return r
+
+## Árbol grande (TRE2): tronco grueso y muerto con raíces que agarran el suelo y una copa de ramas abiertas.
+static func big_tree() -> Node3D:
+	var r := _root(0.75)
+	var bark := _m(Color(0.2, 0.15, 0.11), 0.92, 0.0)
+	var dark := _m(Color(0.12, 0.09, 0.07), 0.95, 0.0)
+	Models.lathe(r, "big_trunk", PackedVector2Array([Vector2(0, 0), Vector2(0.62, 0), Vector2(0.42, 0.2), Vector2(0.32, 0.6), Vector2(0.28, 1.6), Vector2(0.24, 2.4), Vector2(0.18, 3.0), Vector2(0.1, 3.5), Vector2(0, 3.6)]), bark, Vector3.ZERO, Vector3.ZERO, 11)
+	for k in 6:   # raíces
+		var a := TAU * k / 6 + 0.25
+		var e := _branch(r, Vector3(0, 0.45, 0), a, 1.85, 0.7, 0.12, dark)
+		_branch(r, e - Vector3(0, 0.04, 0), a + 0.5, 1.62, 0.32, 0.06, dark)
+	for k in 5:   # ramas de la copa, cada una con dos ramitas
+		var a := TAU * k / 5 + 0.7
+		var y := 2.0 + k * 0.28
+		var e := _branch(r, Vector3(0, y, 0), a, 0.95 - k * 0.08, 1.0 - k * 0.07, 0.085 - k * 0.008, bark)
+		var f := _branch(r, e, a + 0.6, 0.45, 0.55, 0.04, dark)
+		_branch(r, e, a - 0.7, 0.8, 0.45, 0.035, dark)
+		_branch(r, f, a + 1.2, 0.3, 0.3, 0.02, dark)
+	return r
+
+## Estalagmita (SMIT): roca en capas que se afila hacia arriba, con dos menores en la base.
+static func stalagmite() -> Node3D:
+	var r := _root(0.35)
+	var rock := _m(Color(0.33, 0.27, 0.22), 0.9, 0.0)
+	var rock2 := _m(Color(0.25, 0.2, 0.17), 0.95, 0.0)
+	Models.lathe(r, "stalagmite", PackedVector2Array([Vector2(0, 0), Vector2(0.42, 0), Vector2(0.38, 0.12), Vector2(0.3, 0.2), Vector2(0.28, 0.45), Vector2(0.21, 0.55), Vector2(0.19, 0.85), Vector2(0.12, 0.98), Vector2(0.09, 1.25), Vector2(0.03, 1.5), Vector2(0, 1.55)]), rock, Vector3.ZERO, Vector3(0.04, 0, -0.05), 10)
+	Models.lathe(r, "stalagmite_s", PackedVector2Array([Vector2(0, 0), Vector2(0.18, 0), Vector2(0.12, 0.18), Vector2(0.06, 0.42), Vector2(0, 0.5)]), rock2, Vector3(0.36, 0, 0.12), Vector3(0, 0, -0.2), 8)
+	Models.lathe(r, "stalagmite_t", PackedVector2Array([Vector2(0, 0), Vector2(0.13, 0), Vector2(0.08, 0.14), Vector2(0.04, 0.3), Vector2(0, 0.34)]), rock2, Vector3(-0.28, 0, -0.24), Vector3(0.15, 0, 0.12), 8)
+	return r
+

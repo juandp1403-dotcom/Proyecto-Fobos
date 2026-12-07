@@ -3,7 +3,7 @@
 extends Node
 
 const S := 1.0 / 32.0
-const VERSION := "0.4.2"
+const VERSION := "0.5.0"
 const SKILLS := ["Soy demasiado joven para morir", "Hey, no tan fuerte", "Hazme daño en abundancia", "Ultraviolencia", "Pesadilla"]
 const PARS := {"E1M1": 30, "E1M2": 75, "E1M3": 120, "E1M4": 90, "E1M5": 165, "E1M6": 180, "E1M7": 180, "E1M8": 30, "E1M9": 165,
 	"E2M1": 90, "E2M2": 90, "E2M3": 90, "E2M4": 120, "E2M5": 90, "E2M6": 360, "E2M7": 240, "E2M8": 30, "E2M9": 170,
@@ -19,6 +19,10 @@ const FREEDOOM_NAMES := {
 	"E1M1": "Prisión exterior", "E1M2": "Centro de comunicaciones", "E1M3": "Eliminación de residuos",
 	"E1M4": "Depósito de suministros", "E1M5": "Arsenal", "E1M6": "Centro de entrenamiento",
 	"E1M7": "Laboratorio xenobiológico", "E1M8": "Cantera del puesto avanzado", "E1M9": "Reciclaje de nutrientes"}
+## Campaña: tras E1M1 se sigue con E1M2 y E1M3 (con las armas, munición, vida y armadura que se lleven,
+## como en DOOM); al acabar CAMPAIGN_LAST termina la partida. Las salidas secretas también llevan al siguiente.
+const CAMPAIGN := ["E1M1", "E1M2", "E1M3"]
+const CAMPAIGN_LAST := "E1M3"
 ## WAD que va dentro del .exe: Freedoom Phase 1 0.13.0 (licencia BSD, ver data/freedoom/COPYING.txt).
 ## Se usa cuando el jugador no tiene un WAD de DOOM propio junto al juego.
 const BUNDLED_WAD := "res://data/freedoom/freedoom1.wad"
@@ -711,14 +715,21 @@ func _inter_press() -> void:
 		return
 	_after_intermission()
 
-## El juego termina al completar el primer nivel (el Hangar de Fobos o E1M1): pantalla final y menú.
+## Tras la intermisión: siguiente nivel de la campaña (E1M1 → E1M2 → E1M3) o, al acabarla (o el Hangar
+## de Fobos, que va suelto), pantalla final y menú.
 func _after_intermission() -> void:
 	hud.show_center("")
+	var i := CAMPAIGN.find(map_name)
+	if i >= 0 and map_name != CAMPAIGN_LAST and wad != null and wad.get_map(CAMPAIGN[i + 1]) != null:
+		_start_level(CAMPAIGN[i + 1], true)
+		return
+	menu.end_title = "¡EPISODIO SUPERADO!" if map_name == CAMPAIGN_LAST else "¡NIVEL SUPERADO!"
 	var p := game.player
 	var t: int = game.leveltime / 35
 	var where: String = level.title if map_name == "FOBOS1" else "%s: %s" % [map_name, _map_title(map_name)]
-	var txt := "Has limpiado %s en %d:%02d,\ncon %d de %d enemigos abatidos y %d de %d secretos.\n\nEl resto de la base de Fobos sigue a oscuras.\nGracias por jugar." % [
-		where, t / 60, t % 60, p.killcount, game.totalkills, p.secretcount, game.totalsecret]
+	var outro := "Has cruzado los tres primeros niveles de la base." if map_name == CAMPAIGN_LAST else "El resto de la base de Fobos sigue a oscuras."
+	var txt := "Has limpiado %s en %d:%02d,\ncon %d de %d enemigos abatidos y %d de %d secretos.\n\n%s\nGracias por jugar." % [
+		where, t / 60, t % 60, p.killcount, game.totalkills, p.secretcount, game.totalsecret, outro]
 	_start_attract()
 	menu.end_text = txt
 	menu.open("end")
@@ -824,6 +835,10 @@ func _refresh_menu_wad() -> void:
 	menu.e1m1_available = wad != null and wad.get_map("E1M1") != null
 	menu.wad_name = wad_file
 	menu.e1m1_title = "E1M1: " + _map_title("E1M1").to_upper()
+	menu.more_maps = []
+	if wad != null:
+		for m in CAMPAIGN.slice(1):
+			if wad.get_map(m) != null: menu.more_maps.append({"map": m, "title": "%s: %s" % [m, _map_title(m).to_upper()]})
 	if _is_freedoom():
 		menu.e1m1_note = "Freedoom, incluido" if wad_file == BUNDLED_WAD.get_file() else "Freedoom, de " + wad_file
 	else:

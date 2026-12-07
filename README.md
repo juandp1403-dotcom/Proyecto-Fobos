@@ -2,8 +2,8 @@
 
 **DOOM en 3D moderno sobre Godot 4.** La lógica del juego (física, IA de monstruos, armas, puertas, ascensores, daño, objetos) está portada del código fuente que id Software publicó (`linuxdoom-1.10`, GPL-2.0). La presentación es 3D real: modelos animados, luces dinámicas, relieve en las texturas y brillo (bloom).
 
-- **Dos niveles incluidos, sin instalar nada:** *Hangar de Fobos*, un nivel original, y el **E1M1 de Freedoom** (*Prisión exterior*), que va dentro del `.exe` con los gráficos 3D del juego.
-- **El E1M1 original de DOOM (1993):** pon tu `doom1.wad` o `doom.wad` junto al `.exe` y el juego lo usa en vez de Freedoom.
+- **Cuatro niveles incluidos, sin instalar nada:** *Hangar de Fobos*, un nivel original, y una **campaña de tres niveles de Freedoom** (E1M1 *Prisión exterior* → E1M2 *Centro de comunicaciones* → E1M3 *Eliminación de residuos*), que va dentro del `.exe` con los gráficos 3D del juego. Se pasa de uno a otro con las armas y la munición, como en DOOM.
+- **Los niveles originales de DOOM (1993):** pon tu `doom1.wad` o `doom.wad` junto al `.exe` y la campaña pasa a ser E1M1–E1M3 de id en vez de los de Freedoom.
 - **Escalable:** cambia texturas, sprites, sonidos, música, modelos 3D y estadísticas de monstruos poniendo archivos en `mods/`, sin tocar el código.
 
 > Este proyecto **no incluye ningún WAD de id Software**: los mapas, gráficos y sonidos de DOOM tienen copyright y no se pueden redistribuir. Por eso el `.exe` trae [Freedoom](https://freedoom.github.io/) (licencia BSD), un juego libre compatible con DOOM: su E1M1 es **otro mapa**, no el de id. Para el E1M1 de 1993, el juego lee el WAD que tú pongas.

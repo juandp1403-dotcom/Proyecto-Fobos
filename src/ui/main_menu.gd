@@ -20,6 +20,8 @@ var e1m1_available := false             # hay un WAD con E1M1 cargado
 var wad_name := ""
 var e1m1_title := "E1M1: HANGAR"          # cambia con el WAD: "E1M1: PRISIÓN EXTERIOR" con Freedoom
 var e1m1_note := ""
+var more_maps: Array = []                # los siguientes niveles de la campaña: [{"map": "E1M2", "title": "E1M2: …"}]
+var end_title := "¡NIVEL SUPERADO!"
 var ui_sound: Callable = func(_n: String) -> void: pass
 var version := ""
 
@@ -158,6 +160,9 @@ func _build_page() -> void:
 				items.append({"text": e1m1_title, "note": e1m1_note if e1m1_note != "" else "de " + wad_name, "do": func(): chosen_map = "E1M1"; open("skill", true)})
 			else:
 				items.append({"text": e1m1_title, "note": "pon doom1.wad junto al .exe", "disabled": true})
+			for mm in more_maps:
+				var mname: String = mm.map
+				items.append({"text": mm.title, "do": func(): chosen_map = mname; open("skill", true)})
 			# otro WAD (p. ej. tu doom1.wad para el E1M1 original de 1993)
 			items.append({"text": "BUSCAR WAD…", "do": func(): action.emit("load_wad", null)})
 		"skill":
@@ -229,7 +234,7 @@ func _build_page() -> void:
 			items.append({"text": "NO, SEGUIR", "do": func(): back()})
 			sel = 1
 		"end":
-			page_title.text = "¡NIVEL SUPERADO!"
+			page_title.text = end_title
 			info.text = end_text
 			items.append({"text": "VOLVER AL MENÚ", "do": func(): open("main")})
 	info.visible = info.text != ""

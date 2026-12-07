@@ -22,6 +22,16 @@
 | Mods (PNG, GLB, OGG/WAV, defs.json, PWAD) | wad-assets | `main.gd` | sin prueba con un mod real |
 | Exportación a Windows (.exe con todo dentro) y Linux | — | `export_presets.cfg` | la versión Linux arranca y juega |
 
+## v0.5.0 (2026-12-07): campaña de tres niveles (E1M1 → E1M2 → E1M3) y árboles en 3D
+Freedoom Phase 1 trae los 9 niveles del episodio 1 (son originales de Freedoom, no copias de los de id): el juego usa E1M2 (*Centro de comunicaciones*, con las 3 llaves) y E1M3 (*Eliminación de residuos*) con los modelos, luces y efectos propios. Con el `doom1.wad` del jugador, la misma campaña son los E1M1–E1M3 de 1993.
+
+| Novedad | GDD | Archivo | Cómo se probó |
+|---|---|---|---|
+| Campaña: al acabar E1M1 sigue E1M2 y luego E1M3, con las armas, munición, vida y armadura que se lleven (como en DOOM); al acabar E1M3, "¡EPISODIO SUPERADO!". *¿Qué nivel?* permite empezar en cualquiera de los tres | front-end | `src/main.gd` (`CAMPAIGN`, `_after_intermission`), `src/ui/main_menu.gd` (`more_maps`, `end_title`) | `--finish/--next`: E1M1 → E1M2 (con el inventario) → E1M3 → pantalla final; `tests/test_menu.gd` (19 comprobaciones) |
+| E1M2 y E1M3 completos con nuestro motor: 0 especiales sin portar, 0 texturas o flats que falten (`tests/e1m1_report.gd`); análisis de alcanzabilidad por sectores con puertas, ascensores, suelos, escaleras, teletransportes y llaves: E1M2 azul → roja → amarilla → salida; E1M3 azul → salida (y la secreta) | e1m1 | — | informe + análisis; la llave roja de E1M2 se coge desde abajo del saliente (32 unidades, como en DOOM): comprobado en la simulación |
+| Modelos 3D propios del árbol quemado (TRE1), el árbol grande (TRE2) y la estalagmita (SMIT), que eran los últimos sprites planos en E1M1–E1M3 | renderer | `src/view/item_models.gd` (`burnt_tree`, `big_tree`, `stalagmite`) | `tests/item_preview.gd` + captura en E1M1 |
+| Rendimiento a 1080p (Iris Xe): E1M2 59 FPS de media (1 % bajo 49–53), E1M3 58 FPS (1 % bajo 34–42) con resolución 3D dinámica media del 65 % | renderer | — | `--fps 1200` con el .exe de release, andando y disparando |
+
 ## v0.4.2 (2026-12-07): ayudas para encontrar el camino (llaves en el automapa, indicador de usar)
 El E1M1 de Freedoom está completo: la llave azul está (en las 5 dificultades) sobre una plataforma a la que se sube con un ascensor que hay que activar (USAR sobre el bloque oscuro); con ella se abren las 2 puertas azules y se llega a la salida. Análisis de alcanzabilidad por sectores (puertas, ascensores y suelos que bajan, sin saltar) + prueba de cada mecanismo en la simulación: ascensor 103 (baja a 8 y sube a 136 llevando al jugador), puerta 54, llave, puertas azules 421 y 520. Lo que faltaba era que se pudiera encontrar.
 

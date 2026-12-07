@@ -27,6 +27,12 @@ func _run() -> void:
 	_check(m.items[0].text == "CONTINUAR", "en pausa la primera opción es CONTINUAR")
 	_key(m, KEY_DOWN); _key(m, KEY_ENTER); _key(m, KEY_DOWN); _key(m, KEY_ENTER)
 	_check(m.page == "skill" and m.chosen_map == "E1M1", "con WAD se puede elegir E1M1")
+	_key(m, KEY_ESCAPE); _key(m, KEY_DOWN); _key(m, KEY_DOWN); _key(m, KEY_ENTER)   # Esc vuelve a la primera opción
+	_check(m.page == "skill" and m.chosen_map == "E1M2", "y también empezar en E1M2 (campaña de tres niveles)")
+	_key(m, KEY_ESCAPE); for _i in 3: _key(m, KEY_DOWN)
+	_key(m, KEY_ENTER)
+	_check(m.page == "skill" and m.chosen_map == "E1M3", "o en E1M3")
+	_key(m, KEY_ESCAPE); _key(m, KEY_DOWN); _key(m, KEY_ENTER)
 	_key(m, KEY_DOWN); _key(m, KEY_DOWN); _key(m, KEY_ENTER)
 	_check(m.page == "nightmare" and got.is_empty(), "Pesadilla pide confirmación")
 	_key(m, KEY_ESCAPE); _key(m, KEY_ESCAPE); _key(m, KEY_ESCAPE)
@@ -63,6 +69,7 @@ func _menu(wad: bool, pause: bool) -> MainMenu:
 	m.settings = {"sens": 1.0, "fov": 90.0, "volume": 0.8, "music": 0.7, "freelook": true, "invert": false,
 		"autoaim": true, "glow": true, "fullscreen": false, "map_overlay": false, "winsize": "1280x720"}
 	m.e1m1_available = wad
+	if wad: m.more_maps = [{"map": "E1M2", "title": "E1M2: CENTRO DE COMUNICACIONES"}, {"map": "E1M3", "title": "E1M3: ELIMINACIÓN DE RESIDUOS"}]
 	m.wad_name = "doom1.wad"
 	m.in_game = pause
 	m.action.connect(func(n: String, a: Variant): got.append([n, a]))
