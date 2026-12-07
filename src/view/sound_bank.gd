@@ -85,6 +85,7 @@ func play_music(map_name: String) -> void:
 		var l = wad.find(lump)
 		if l != null:
 			var evs := MusicPlayer.parse_mus(l.data)
+			if evs.is_empty(): evs = MusicPlayer.parse_midi(l.data)   # Freedoom trae MIDI
 			if not evs.is_empty():
 				mus.play_events(evs)
 				return
@@ -93,6 +94,13 @@ func play_music(map_name: String) -> void:
 		return
 	music.stream = Synth.ambient()
 	music.play()
+
+## Para toda la música y los efectos (al salir del juego).
+func stop_all() -> void:
+	music.stop(); mus.stop()
+	for p in players3d: p.stop()
+	for p in players2d: p.stop()
+	current_song = ""
 
 ## Volumen de la música, 0-1.
 func set_music_volume(v: float) -> void:

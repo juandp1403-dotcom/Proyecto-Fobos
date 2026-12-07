@@ -12,7 +12,7 @@
 ## Detailed Rules
 
 ### 1. Orden de capas (de menor a mayor prioridad)
-1. **IWAD**: `doom1.wad`, `doom.wad` o `freedoom1.wad`, buscado en `wads/`, junto al ejecutable o en la ruta indicada en Ajustes. Identificación por la cabecera `"IWAD"`.
+1. **IWAD**: `doom.wad`, `doom1.wad`, `freedoom1.wad`, `doom2.wad` o `freedoom2.wad`, buscado junto al ejecutable o en su carpeta `wads/`, o elegido con *Buscar WAD…*. Si no hay ninguno, se usa el **Freedoom Phase 1 incluido** (`res://data/freedoom/freedoom1.wad`, BSD). Identificación por la cabecera `"IWAD"`.
 2. **PWADs** (`"PWAD"`), en el orden de la lista `load_order` de `user://fobos.cfg` o por la línea de comandos (`-file`).
 3. **Carpetas de mod** en `mods/<nombre>/` (y `user://mods/`), en el orden de `mods/load_order.txt`.
 
@@ -69,7 +69,7 @@ mods/mi_mod/
 - **Cuantización:** `índice = argmin_i dist_OKLab(color_png, PLAYPAL[0][i])`. Píxeles con alfa < 128 → transparentes.
 
 ## Edge Cases
-- **Sin IWAD:** pantalla de error amable que explica dónde poner `doom1.wad` o cómo descargar Freedoom. No se cierra de golpe.
+- **Sin IWAD del jugador:** se carga el Freedoom incluido; el E1M1 se puede jugar igual (es el de Freedoom). El menú ofrece *Buscar WAD…* para el de id.
 - **IWAD shareware + un mod que pide `doom`:** aviso, y el mod se carga igualmente.
 - **Un PNG con un tamaño distinto del original:** permitido; `scale` y offsets lo encajan.
 - **Una textura que referencia un patch inexistente:** se dibuja el patch como el patrón a cuadros rojo y negro y queda en `report()` (DOOM cerraría con `I_Error`).
@@ -92,4 +92,4 @@ mods/mi_mod/
 - [ ] Un PNG 2× con `scale: 2` ocupa en el mundo exactamente lo mismo que el sprite original.
 - [ ] Quitar el mod devuelve el sprite original.
 - [ ] Cargar `doom1.wad` + decodificar todo tarda < 3 s en el equipo de desarrollo.
-- [ ] El proyecto no contiene ningún WAD (`git ls-files | grep -i wad` vacío salvo el código).
+- [x] El proyecto no contiene ningún WAD de id Software: `git ls-files | grep -i '\.wad'` solo da `data/freedoom/freedoom1.wad` (Freedoom, BSD, con su `COPYING.txt`).

@@ -22,6 +22,15 @@
 | Mods (PNG, GLB, OGG/WAV, defs.json, PWAD) | wad-assets | `main.gd` | sin prueba con un mod real |
 | Exportación a Windows (.exe con todo dentro) y Linux | — | `export_presets.cfg` | la versión Linux arranca y juega |
 
+## v0.4.0 (2026-12-06): E1M1 jugable sin WAD (Freedoom incluido) y salida sin cuelgues
+| Novedad | GDD | Archivo | Cómo se probó |
+|---|---|---|---|
+| El `.exe` trae `freedoom1.wad` (Freedoom Phase 1 0.13.0, BSD, SHA-256 `7323bcc1…`): sin ningún WAD del jugador se juega su E1M1 (*Prisión exterior*) con los modelos 3D, luces y efectos del juego. Si hay un `doom1.wad`/`doom.wad` junto al `.exe`, gana ese (el E1M1 de 1993) | wad-assets, front-end | `src/main.gd` (`BUNDLED_WAD`, `_auto_iwad`), `data/freedoom/`, `export_presets.cfg` | .exe arrancado desde una carpeta sin WAD → menú "E1M1: PRISIÓN EXTERIOR (Freedoom, incluido)" → partida |
+| Nombres de nivel según el WAD (Freedoom: "Prisión exterior"; DOOM: "Hangar") en el menú, el título, la intermisión y el final | front-end | `src/main.gd` (`_map_title`), `src/ui/main_menu.gd` | `tests/test_menu.gd` + captura |
+| Música MIDI (la de Freedoom) por el mismo sintetizador que la MUS | audio | `src/view/music_player.gd` (`parse_midi`) | `tests/test_music.gd` (9 comprobaciones); `D_E1M1` de Freedoom: 12 098 eventos, 131,6 s |
+| Salida ordenada: la X de la ventana y SALIR guardan ajustes, paran el sonido, minimizan la ventana y dejan un vigilante que termina el proceso a los 4 s si el apagado del motor se atasca (antes la ventana podía quedarse congelada al cerrar) | front-end | `src/main.gd` (`_quit_game`, `_notification`) | `--quitat N` (sale en <1 s), `--quitat N --hangquit 1` (apagado atascado 30 s → el proceso termina a los ~4 s), salida con el diálogo nativo de archivos abierto |
+| Créditos con la licencia de Freedoom; `LICENCIA-FREEDOOM.txt` junto al `.exe` en el zip | front-end | `src/ui/main_menu.gd` | captura |
+
 ## v0.3.0 (2026-12-06): un nivel completo, menús al estilo DOOM y .exe autosuficiente
 | Novedad | GDD | Archivo | Cómo se probó |
 |---|---|---|---|
@@ -61,7 +70,7 @@ El GDD (brief, renderer, status-bar, front-end, automap, wad-assets, weapons, au
 - Guardar/cargar partida, reproducción de demos `.lmp`.
 - Efecto "fuzz" del Espectro (ahora parpadea) y los monstruos de DOOM II (las acciones sin portar se avisan en el registro y no rompen el juego).
 - Las decoraciones de DOOM sin modelo propio usan el sprite del WAD. En el episodio 1 ya no queda ninguna; en los demás, cadáveres, árboles, etc.
-- **Paredes, suelos y techos de E1M1** salen del WAD del jugador (son de id Software y no se pueden incluir). Para que el nivel use solo arte propio haría falta un paquete de texturas originales con los mismos nombres (unas 32 de pared y 22 planas), respetando la alineación de puertas e interruptores.
+- **Paredes, suelos y techos de E1M1** salen del WAD (los de Freedoom en el incluido; los de id con el `doom1.wad` del jugador, que no se pueden incluir). Para que el nivel use solo arte propio haría falta un paquete de texturas originales con los mismos nombres (unas 32 de pared y 22 planas), respetando la alineación de puertas e interruptores.
 - 60 FPS a 1080p en una gráfica integrada se sostienen bajando la resolución 3D en las zonas cargadas; cada cambio de resolución da un tirón de ~40 ms (Godot rehace los búferes).
 
 ## Pase visual (atmósfera, texturas, enemigos, arma y HUD)

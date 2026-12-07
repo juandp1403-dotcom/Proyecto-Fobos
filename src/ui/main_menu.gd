@@ -18,6 +18,8 @@ var settings: Dictionary = {}           # el mismo diccionario de ajustes de mai
 var in_game := false                    # menú de pausa (hay partida en curso)
 var e1m1_available := false             # hay un WAD con E1M1 cargado
 var wad_name := ""
+var e1m1_title := "E1M1: HANGAR"          # cambia con el WAD: "E1M1: PRISIÓN EXTERIOR" con Freedoom
+var e1m1_note := ""
 var ui_sound: Callable = func(_n: String) -> void: pass
 var version := ""
 
@@ -153,10 +155,11 @@ func _build_page() -> void:
 			page_title.text = "¿QUÉ NIVEL?"
 			items.append({"text": "HANGAR DE FOBOS", "note": "nivel incluido", "do": func(): chosen_map = "FOBOS1"; open("skill", true)})
 			if e1m1_available:
-				items.append({"text": "E1M1: HANGAR", "note": "DOOM, de " + wad_name, "do": func(): chosen_map = "E1M1"; open("skill", true)})
+				items.append({"text": e1m1_title, "note": e1m1_note if e1m1_note != "" else "de " + wad_name, "do": func(): chosen_map = "E1M1"; open("skill", true)})
 			else:
-				items.append({"text": "E1M1: HANGAR", "note": "pon doom1.wad junto al .exe", "disabled": true})
-				items.append({"text": "BUSCAR WAD…", "do": func(): action.emit("load_wad", null)})
+				items.append({"text": e1m1_title, "note": "pon doom1.wad junto al .exe", "disabled": true})
+			# otro WAD (p. ej. tu doom1.wad para el E1M1 original de 1993)
+			items.append({"text": "BUSCAR WAD…", "do": func(): action.emit("load_wad", null)})
 		"skill":
 			page_title.text = "ELIGE LA DIFICULTAD"
 			for i in SKILLS.size():
@@ -207,7 +210,8 @@ func _build_page() -> void:
 				"este es un proyecto de fans sin relación con id Software, ZeniMax ni Microsoft.",
 				"",
 				"Nivel, texturas, modelos 3D, sonidos y música del Hangar de Fobos: originales.",
-				"Los datos de DOOM (E1M1) se leen del WAD del jugador; no van incluidos.",
+				"E1M1 incluido: Freedoom Phase 1 (© colaboradores de Freedoom, licencia BSD).",
+				"Los WAD de id Software no van incluidos: el juego lee el tuyo si lo pones.",
 				"Motor: Godot Engine (licencia MIT).",
 				"",
 				"Código fuente: github.com/juandp1403-dotcom/Proyecto-Fobos"])

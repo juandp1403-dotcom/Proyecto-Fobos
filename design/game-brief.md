@@ -28,6 +28,7 @@
 - 2026-12-04 *(you said)*: el juego es **3D moderno** (modelos 3D, luces dinámicas) y se entrega como **ejecutable de Windows (.exe) junto al repositorio de Godot**. El modo "Clásico" de 320×200 queda como opción futura.
 - 2026-12-05 *(you said)*: **todo el juego queda en estilo 3D moderno**: mundo, monstruos, armas, HUD, menús, automapa y transiciones. Se descarta el modo "Clásico" de 320×200 con paleta (ya no es una opción futura). La fidelidad al original se mantiene en la simulación (lógica, física, IA, armas, especiales); la presentación es moderna en todas las pantallas.
 - 2026-12-04: como E1M1 no se puede incluir, el juego trae un nivel original (*Hangar de Fobos*) y carga E1M1 del WAD del jugador.
+- 2026-12-06: el `.exe` trae dentro `freedoom1.wad` (Freedoom Phase 1 0.13.0, BSD) para que haya un E1M1 jugable sin nada más (*Prisión exterior*, otro mapa que el de id). Si el jugador pone su `doom1.wad`/`doom.wad`, se usa ese y se juega el E1M1 de 1993. Sigue sin incluirse ningún WAD de id.
 
 ## Look and references
 - Look: **3D moderno en todo el juego**: resolución nativa, texturas en color real a alta resolución con relieve, modelos 3D animados para monstruos, objetos y armas, luces dinámicas, SSAO, niebla, bloom y gradación de color. Del original se conserva el carácter de la luz (nivel de luz por sector, bandas, oscurecimiento con la distancia, contraste falso) y el cielo cilíndrico. HUD, menús y automapa son interfaz moderna, no patches de 320×200. Ver `gdd/renderer.md`.

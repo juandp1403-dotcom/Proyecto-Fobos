@@ -74,6 +74,91 @@ func stop() -> void:
 		v.on = false
 		v.p.stop()
 
+## Lee una canción MIDI estándar (formato 0 o 1, la música de Freedoom) y la pasa a los mismos eventos
+## que parse_mus: el canal 10 de percusión del MIDI pasa al 15 de MUS, el volumen (CC 7) al control 3
+## y la inflexión de 14 bits a 0-255. Devuelve [] si no es MIDI.
+static func parse_midi(d: PackedByteArray) -> Array:
+	if d.size() < 14 or d[0] != 0x4D or d[1] != 0x54 or d[2] != 0x68 or d[3] != 0x64: return []
+	var ntracks := (d[10] << 8) | d[11]
+	var division := (d[12] << 8) | d[13]
+	if division & 0x8000 or division == 0: return []   # tiempo SMPTE: no se usa en la música de DOOM
+	var raw := []      # [tick absoluto, orden, evento MUS sin retraso | ["tempo", µs]]
+	var p := 8 + ((d[4] << 24) | (d[5] << 16) | (d[6] << 8) | d[7])
+	var order := 0
+	for t in ntracks:
+		if p + 8 > d.size() or d.slice(p, p + 4).get_string_from_ascii() != "MTrk": break
+		var tlen := (d[p + 4] << 24) | (d[p + 5] << 16) | (d[p + 6] << 8) | d[p + 7]
+		var q := p + 8
+		var end := mini(q + tlen, d.size())
+		p = end
+		var tick := 0
+		var status := 0
+		while q < end:
+			var delta := 0
+			while q < end:
+				var x: int = d[q]; q += 1
+				delta = (delta << 7) | (x & 127)
+				if not (x & 128): break
+			tick += delta
+			if q >= end: break
+			var b: int = d[q]
+			if b & 0x80: status = b; q += 1
+			if status == 0xFF:
+				var mtype: int = d[q]; q += 1
+				var mlen := 0
+				while q < end:
+					var x: int = d[q]; q += 1
+					mlen = (mlen << 7) | (x & 127)
+					if not (x & 128): break
+				if mtype == 0x51 and mlen == 3: raw.append([tick, order, ["tempo", (d[q] << 16) | (d[q + 1] << 8) | d[q + 2]]])
+				q += mlen
+				if mtype == 0x2F: break
+				continue
+			if status == 0xF0 or status == 0xF7:
+				var slen := 0
+				while q < end:
+					var x: int = d[q]; q += 1
+					slen = (slen << 7) | (x & 127)
+					if not (x & 128): break
+				q += slen
+				continue
+			var kind := status & 0xF0
+			var ch := status & 15
+			if ch == 9: ch = PERC_CH
+			elif ch == PERC_CH: ch = 9
+			var a: int = d[q] if q < end else 0
+			var c: int = d[q + 1] if q + 1 < end else 0
+			match kind:
+				0x80: raw.append([tick, order, [0, ch, a, -1]]); q += 2
+				0x90: raw.append([tick, order, [1 if c > 0 else 0, ch, a, c if c > 0 else -1]]); q += 2
+				0xA0: q += 2
+				0xB0:
+					if a == 7: raw.append([tick, order, [4, ch, 3, c]])
+					elif a == 120 or a == 123: raw.append([tick, order, [3, ch, 11, 0]])
+					q += 2
+				0xC0: raw.append([tick, order, [4, ch, 0, a]]); q += 1
+				0xD0: q += 1
+				0xE0: raw.append([tick, order, [2, ch, (((c << 7) | a) >> 6), 0]]); q += 2
+				_: q += 1
+			order += 1
+	raw.sort_custom(func(x, y): return x[0] < y[0] or (x[0] == y[0] and x[1] < y[1]))
+	# ticks → tics de 140 Hz con el mapa de tempo (por defecto 120 ppm = 500000 µs la negra)
+	var out := []
+	var us_per_q := 500000.0
+	var last_tick := 0
+	var time := 0.0
+	var times := []
+	for r in raw:
+		time += float(r[0] - last_tick) * us_per_q / division / 1e6
+		last_tick = r[0]
+		if r[2][0] is String: us_per_q = float(r[2][1]); continue
+		out.append(r[2]); times.append(time)
+	for i in out.size():
+		var nxt: float = times[i + 1] if i + 1 < out.size() else times[i]
+		out[i].append((nxt - times[i]) * TICK_HZ)
+	out.append([6, 0, 0, 0, TICK_HZ])
+	return out
+
 ## Lee una partitura MUS. Devuelve la lista de eventos o [] si no es MUS.
 static func parse_mus(d: PackedByteArray) -> Array:
 	if d.size() < 16 or d[0] != 0x4D or d[1] != 0x55 or d[2] != 0x53 or d[3] != 0x1A: return []

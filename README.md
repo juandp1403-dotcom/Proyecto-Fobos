@@ -2,11 +2,11 @@
 
 **DOOM en 3D moderno sobre Godot 4.** La lógica del juego (física, IA de monstruos, armas, puertas, ascensores, daño, objetos) está portada del código fuente que id Software publicó (`linuxdoom-1.10`, GPL-2.0). La presentación es 3D real: modelos animados, luces dinámicas, relieve en las texturas y brillo (bloom).
 
-- **Nivel incluido:** *Hangar de Fobos*, un nivel original (no es una copia de E1M1) para jugar sin nada más.
-- **Tus mapas de DOOM:** carga tu `doom1.wad`, `doom.wad` o el libre `freedoom1.wad` y juega E1M1 (o cualquier mapa) en 3D.
+- **Dos niveles incluidos, sin instalar nada:** *Hangar de Fobos*, un nivel original, y el **E1M1 de Freedoom** (*Prisión exterior*), que va dentro del `.exe` con los gráficos 3D del juego.
+- **El E1M1 original de DOOM (1993):** pon tu `doom1.wad` o `doom.wad` junto al `.exe` y el juego lo usa en vez de Freedoom.
 - **Escalable:** cambia texturas, sprites, sonidos, música, modelos 3D y estadísticas de monstruos poniendo archivos en `mods/`, sin tocar el código.
 
-> Este proyecto **no incluye ningún WAD de id Software**: los gráficos, sonidos y mapas de DOOM tienen copyright. El juego los lee del WAD que tú pongas.
+> Este proyecto **no incluye ningún WAD de id Software**: los mapas, gráficos y sonidos de DOOM tienen copyright y no se pueden redistribuir. Por eso el `.exe` trae [Freedoom](https://freedoom.github.io/) (licencia BSD), un juego libre compatible con DOOM: su E1M1 es **otro mapa**, no el de id. Para el E1M1 de 1993, el juego lee el WAD que tú pongas.
 
 | Menú, con el hangar en 3D de fondo | Combate en la superficie de Fobos | Zona de residuos tóxicos |
 |---|---|---|
@@ -21,10 +21,10 @@
 - **Hangar de Fobos:** un nivel original con hangar, superficie rocosa bajo las estrellas, residuos tóxicos, puertas, ascensor, secretos e interruptor de salida.
 - **9 armas** de DOOM (puño, motosierra, pistola, escopeta, superescopeta, ametralladora, lanzacohetes, plasma y BFG) y **los monstruos de DOOM** con su IA original, todos como modelos 3D animados.
 - **Todos los objetos en 3D:** botiquines, armaduras, esferas, munición, llaves, traje antirradiación, mapa, gafas y decoración.
-- **Música:** tema original *Hangar de Fobos* y, con un WAD, su música MUS tocada por el sintetizador del juego.
+- **Música:** tema original *Hangar de Fobos* y, en E1M1, la música del WAD (MUS de DOOM o MIDI de Freedoom) tocada por el sintetizador del juego.
 - **HUD moderno** con el retrato del marine que reacciona como en DOOM, automapa, fundido en columnas al entrar en un nivel e intermisión con estadísticas.
 - **5 dificultades** de DOOM y mando compatible.
-- **Un nivel completo por partida:** el Hangar de Fobos o, con tu `doom1.wad`, el E1M1 original. Al terminarlo, estadísticas y "¡NIVEL SUPERADO!".
+- **Un nivel completo por partida:** el Hangar de Fobos o el E1M1 (de Freedoom, o el original con tu `doom1.wad`). Al terminarlo, estadísticas y "¡NIVEL SUPERADO!".
 - **Menús al estilo del DOOM original:** Nueva partida → ¿qué nivel? → dificultad, Opciones con barras, Cómo se juega, Créditos y Salir con confirmación.
 
 ---
@@ -32,9 +32,9 @@
 ## Jugar (Windows)
 
 1. Descarga `ProyectoFobos-windows.zip` de la página de [Releases](https://github.com/juandp1403-dotcom/Proyecto-Fobos/releases) y descomprímelo. (El `.exe` pesa más de 100 MB, el límite de GitHub para un archivo del repositorio, por eso va en Releases y no en el código.)
-2. Doble clic en **`ProyectoFobos.exe`** → *Nueva partida* → *Hangar de Fobos* → dificultad. El `.exe` funciona solo: no necesita ningún otro archivo.
+2. Doble clic en **`ProyectoFobos.exe`** → *Nueva partida* → *Hangar de Fobos* o *E1M1: Prisión exterior* → dificultad. El `.exe` funciona solo: no necesita ningún otro archivo.
    Si Windows muestra *"Windows protegió su PC"* es porque el `.exe` no está firmado digitalmente: pulsa **Más información → Ejecutar de todas formas**.
-3. Para jugar el **E1M1 de DOOM**: pon `doom1.wad` (el shareware es de libre distribución) o `doom.wad` **junto al `.exe`** (o en una carpeta `wads/` a su lado, o elígelo con *Buscar WAD…*). Aparecerá *E1M1: Hangar* en *Nueva partida*.
+3. Para jugar el **E1M1 original de DOOM (1993)**: pon tu `doom1.wad` o `doom.wad` **junto al `.exe`** (o en una carpeta `wads/` a su lado, o elígelo con *Nueva partida → Buscar WAD…*). En *Nueva partida* aparecerá *E1M1: Hangar* en lugar del de Freedoom.
 
 | Acción | Teclado y ratón | Mando |
 |---|---|---|
@@ -133,6 +133,7 @@ tests/        pruebas sin ventana: godot --headless --path . -s tests/test_sim.g
 - **Código:** GPL-2.0-or-later (ver `LICENSE`). Deriva de DOOM (© id Software, publicado con GPL-2.0). Si distribuyes el juego, distribuye también su código.
 - **Texturas, modelos, sonidos y música del nivel incluido:** originales de este proyecto, generados por `tools/` y por código (el tema *Hangar de Fobos* está en `src/view/music_player.gd`).
 - **Godot Engine:** licencia MIT (© Juan Linietsky, Ariel Manzur y colaboradores de Godot).
-- **WADs de DOOM:** no incluidos. Freedoom tiene licencia BSD y puedes usarlo y distribuirlo libremente.
+- **Freedoom Phase 1 0.13.0** (`data/freedoom/`, dentro del `.exe`): © colaboradores de Freedoom, licencia BSD de 3 cláusulas (`data/freedoom/COPYING.txt`, también como `LICENCIA-FREEDOOM.txt` junto al `.exe`).
+- **WADs de id Software:** no incluidos.
 
 DOOM es una marca de id Software. Este es un proyecto de fans sin relación con id Software, ZeniMax ni Microsoft.

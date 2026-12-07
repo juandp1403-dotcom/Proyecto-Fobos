@@ -3,7 +3,7 @@
 extends Node
 
 const S := 1.0 / 32.0
-const VERSION := "0.3.0"
+const VERSION := "0.4.0"
 const SKILLS := ["Soy demasiado joven para morir", "Hey, no tan fuerte", "Hazme daño en abundancia", "Ultraviolencia", "Pesadilla"]
 const PARS := {"E1M1": 30, "E1M2": 75, "E1M3": 120, "E1M4": 90, "E1M5": 165, "E1M6": 180, "E1M7": 180, "E1M8": 30, "E1M9": 165,
 	"E2M1": 90, "E2M2": 90, "E2M3": 90, "E2M4": 120, "E2M5": 90, "E2M6": 360, "E2M7": 240, "E2M8": 30, "E2M9": 170,
@@ -14,6 +14,14 @@ const MAP_NAMES := {
 	"E1M1": "Hangar", "E1M2": "Planta nuclear", "E1M3": "Refinería de toxinas", "E1M4": "Centro de mando",
 	"E1M5": "Laboratorio de Fobos", "E1M6": "Procesamiento central", "E1M7": "Estación de cómputo",
 	"E1M8": "Anomalía de Fobos", "E1M9": "Base militar"}
+## Los de Freedoom Phase 1 (su lump DEHACKED, HUSTR_E1M1…), en español: son otros mapas, no los de id.
+const FREEDOOM_NAMES := {
+	"E1M1": "Prisión exterior", "E1M2": "Centro de comunicaciones", "E1M3": "Eliminación de residuos",
+	"E1M4": "Depósito de suministros", "E1M5": "Arsenal", "E1M6": "Centro de entrenamiento",
+	"E1M7": "Laboratorio xenobiológico", "E1M8": "Cantera del puesto avanzado", "E1M9": "Reciclaje de nutrientes"}
+## WAD que va dentro del .exe: Freedoom Phase 1 0.13.0 (licencia BSD, ver data/freedoom/COPYING.txt).
+## Se usa cuando el jugador no tiene un WAD de DOOM propio junto al juego.
+const BUNDLED_WAD := "res://data/freedoom/freedoom1.wad"
 
 var wad: WadStack = null
 var wad_file := ""
@@ -57,6 +65,7 @@ var inter_acc := 0.0
 var test := {}     # opciones de prueba por línea de comandos: -- --autostart FOBOS1 --shot ruta.png --frames 120
 
 func _ready() -> void:
+	get_tree().auto_accept_quit = false   # la X de la ventana pasa por _quit_game()
 	Defs.load_defs()
 	_setup_input()
 	_load_settings()
@@ -195,6 +204,15 @@ func _auto_iwad() -> void:
 				if FileAccess.file_exists(path):
 					_load_wad_file(path)
 					return
+	if FileAccess.file_exists(BUNDLED_WAD): _load_wad_file(BUNDLED_WAD)
+
+## true si el WAD cargado es Freedoom (sus mapas tienen otros nombres que los de DOOM).
+func _is_freedoom() -> bool:
+	return wad_file.to_lower().begins_with("freedoom")
+
+## Nombre del nivel según el WAD cargado: "Hangar" (DOOM) o "Prisión exterior" (Freedoom).
+func _map_title(name: String) -> String:
+	return (FREEDOOM_NAMES if _is_freedoom() else MAP_NAMES).get(name, name)
 
 func _load_wad_file(path: String) -> void:
 	var buf := FileAccess.get_file_as_bytes(path)
@@ -375,7 +393,7 @@ func _load_level(name: String, keep: bool) -> void:
 	hud.player = game.player
 	hud.reset_face()
 	hud.show_center("")
-	var title := "%s — %s" % [name, level.title if name == "FOBOS1" else MAP_NAMES.get(name, name)]
+	var title := "%s — %s" % [name, level.title if name == "FOBOS1" else _map_title(name)]
 	hud.show_message(title)
 	automap.setup(game, title)
 	automap.active = false; automap.visible = false
@@ -537,6 +555,10 @@ func _dyn_res(script_ms: float) -> void:
 
 func _process(dt: float) -> void:
 	var t_frame := Time.get_ticks_usec()
+	if test.has("quitat") and Engine.get_process_frames() == int(test.quitat):   # prueba de la salida
+		if test.has("dialog"): _open_wad_dialog()
+		else: _quit_game()
+	if test.has("dialog") and Engine.get_process_frames() == int(test.quitat) + 120: _quit_game()
 	if melt.visible: _update_melt(dt)
 	if game == null:
 		if test.has("shot") and not test.has("autostart"):
@@ -638,7 +660,7 @@ func _intermission() -> void:
 
 func _inter_show() -> void:
 	var t: int = inter.t
-	var nm: String = level.title if map_name == "FOBOS1" else "%s: %s" % [map_name, MAP_NAMES.get(map_name, map_name)]
+	var nm: String = level.title if map_name == "FOBOS1" else "%s: %s" % [map_name, _map_title(map_name)]
 	var rows := [["ENEMIGOS", "%d %%" % inter.k], ["OBJETOS", "%d %%" % inter.i], ["SECRETOS", "%d %%" % inter.s], ["TIEMPO", "%d:%02d" % [t / 60, t % 60]]]
 	if PARS.has(map_name): rows.append(["PAR", "%d:%02d" % [PARS[map_name] / 60, PARS[map_name] % 60]])
 	hud.show_screen(nm.to_upper(), "COMPLETADO", rows, "Pulsa USAR para continuar" if inter.stage >= 4 else "")
@@ -678,7 +700,7 @@ func _after_intermission() -> void:
 	hud.show_center("")
 	var p := game.player
 	var t: int = game.leveltime / 35
-	var where: String = level.title if map_name == "FOBOS1" else "%s: %s" % [map_name, MAP_NAMES.get(map_name, map_name)]
+	var where: String = level.title if map_name == "FOBOS1" else "%s: %s" % [map_name, _map_title(map_name)]
 	var txt := "Has limpiado %s en %d:%02d,\ncon %d de %d enemigos abatidos y %d de %d secretos.\n\nEl resto de la base de Fobos sigue a oscuras.\nGracias por jugar." % [
 		where, t / 60, t % 60, p.killcount, game.totalkills, p.secretcount, game.totalsecret]
 	_start_attract()
@@ -749,11 +771,47 @@ func _on_menu_action(what: String, arg: Variant) -> void:
 			_start_attract()
 		"settings":
 			_save_settings(); _apply_settings()
-		"quit": get_tree().quit()
+		"quit": _quit_game()
+
+# ------------------------------------------------------------------ salida
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST: _quit_game()
+
+var _quitting := false
+var _watchdog: Thread
+## Salida del juego (menú SALIR o la X de la ventana). Guarda los ajustes, para el sonido, cierra el
+## diálogo de archivos si estaba abierto y deja un vigilante: si el apagado del motor se atasca
+## (controlador de audio o de gráficos que no responde), el proceso termina igual a los
+## QUIT_TIMEOUT_MS en vez de quedarse colgado con la ventana congelada.
+func _quit_game() -> void:
+	if _quitting: return
+	_quitting = true
+	_save_settings()
+	if sounds: sounds.stop_all()
+	if file_dialog and file_dialog.visible: file_dialog.hide()
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)   # desaparece ya de la pantalla
+	_watchdog = Thread.new()
+	_watchdog.start(_quit_watchdog.bind(OS.get_process_id()), Thread.PRIORITY_HIGH)
+	get_tree().quit()
+
+const QUIT_TIMEOUT_MS := 4000
+
+func _exit_tree() -> void:
+	if test.has("hangquit"): OS.delay_msec(30000)   # prueba: simula un apagado atascado (el vigilante debe cortarlo)
+
+static func _quit_watchdog(pid: int) -> void:
+	OS.delay_msec(QUIT_TIMEOUT_MS)
+	OS.kill(pid)   # solo llega aquí si el motor no terminó de cerrarse
 
 func _refresh_menu_wad() -> void:
 	menu.e1m1_available = wad != null and wad.get_map("E1M1") != null
 	menu.wad_name = wad_file
+	menu.e1m1_title = "E1M1: " + _map_title("E1M1").to_upper()
+	if _is_freedoom():
+		menu.e1m1_note = "Freedoom, incluido" if wad_file == BUNDLED_WAD.get_file() else "Freedoom, de " + wad_file
+	else:
+		menu.e1m1_note = "DOOM, de " + wad_file
 
 func _apply_settings() -> void:
 	world_env.environment.glow_enabled = settings.glow
